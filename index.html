@@ -1,0 +1,4547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>极夜燃烟 // BLIZZARD EMBER — 第一人称风雪独行感官体验</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040810;
+      font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+      color: #dce9f5;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #040810;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #glCanvas {
+      z-index: 1;
+    }
+
+    #fgCanvas {
+      z-index: 2;
+      pointer-events: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* 顶部极简沉浸式状态栏 */
+    #hudTop {
+      position: fixed;
+      top: 18px;
+      left: 24px;
+      right: 24px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+
+    .telemetry-block {
+      background: rgba(6, 14, 24, 0.56);
+      border-left: 2px solid rgba(255, 145, 77, 0.82);
+      padding: 8px 15px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 0 6px 6px 0;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .telemetry-title {
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: rgba(175, 212, 245, 0.78);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .telemetry-stats {
+      display: flex;
+      gap: 11px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      color: #e8f3ff;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .stat-accent {
+      color: #ff9a44;
+    }
+
+    .stat-cold {
+      color: #7cd4ff;
+    }
+
+    #topControls {
+      display: flex;
+      gap: 5px;
+      pointer-events: auto;
+      white-space: nowrap;
+    }
+
+    .hud-btn {
+      background: rgba(8, 18, 32, 0.65);
+      border: 1px solid rgba(140, 188, 230, 0.3);
+      color: #cfe4f7;
+      padding: 6px 8.5px;
+      border-radius: 5px;
+      font-size: 11px;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: all 0.18s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(255, 132, 56, 0.24);
+      border-color: rgba(255, 154, 68, 0.8);
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* 底部中央感官引导提示（半透明轻量化，不遮挡双手与雪道） */
+    #bottomPrompt {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      width: 94vw;
+      max-width: 720px;
+      text-align: center;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .prompt-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: rgba(6, 13, 23, 0.24);
+      border: 1px solid rgba(255, 152, 72, 0.20);
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      letter-spacing: 1.5px;
+      color: rgba(245, 230, 216, 0.52);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+    }
+
+    .prompt-dot {
+      width: 7px;
+      height: 7px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: rgba(255, 123, 41, 0.58);
+      box-shadow: 0 0 8px rgba(255, 123, 41, 0.45);
+      animation: emberPulse 1.6s infinite ease-in-out;
+    }
+
+    .prompt-sub {
+      margin-top: 5px;
+      font-size: 11px;
+      letter-spacing: 1.2px;
+      color: rgba(185, 215, 242, 0.38);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    }
+
+    @keyframes emberPulse {
+      0%, 100% { transform: scale(0.9); opacity: 0.45; }
+      50% { transform: scale(1.25); opacity: 0.75; }
+    }
+
+    /* 香烟剩余长度微指示条（半透明） */
+    #cigProgressWrap {
+      position: fixed;
+      bottom: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      opacity: 0.50;
+    }
+
+    .cig-bar-outer {
+      width: 108px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 3px;
+      overflow: hidden;
+      display: flex;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .cig-filter-seg {
+      width: 24%;
+      height: 100%;
+      background: #c88347;
+    }
+
+    .cig-tobacco-seg {
+      height: 100%;
+      width: 76%;
+      background: linear-gradient(90deg, #e8edf2 0%, #ffffff 88%, #ff5500 100%);
+      transform-origin: left center;
+      transition: width 0.2s ease;
+    }
+
+    .cig-status-tag {
+      font-size: 11px;
+      letter-spacing: 1.2px;
+      color: rgba(242, 226, 210, 0.65);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 768px) {
+      /* 手机端隐藏顶部所有遥测信息、按钮与浮窗，保持极简纯享画面 */
+      #hudTop,
+      #snowNoteToast {
+        display: none !important;
+      }
+      .prompt-pill {
+        font-size: 11.5px;
+        padding: 6px 14px;
+        letter-spacing: 0.8px;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      .prompt-sub {
+        font-size: 10px;
+        letter-spacing: 0.6px;
+      }
+      #bottomPrompt {
+        bottom: 10px;
+      }
+      #cigProgressWrap {
+        bottom: 88px;
+      }
+      .treehole-dialog {
+        width: 94vw !important;
+        max-height: 86vh !important;
+        padding: 16px 14px !important;
+      }
+    }
+
+    /* ── 风雪树洞：雪地拾遗浮窗与多人余烬录弹窗 ── */
+    .hud-btn-treehole {
+      border-color: rgba(255, 154, 68, 0.55);
+      color: #ffdcb8;
+      background: rgba(28, 18, 14, 0.72);
+    }
+
+    #snowNoteToast {
+      position: fixed;
+      top: 86px;
+      left: 24px;
+      z-index: 12;
+      max-width: 345px;
+      background: rgba(6, 13, 23, 0.52);
+      border-left: 2px solid rgba(255, 136, 56, 0.85);
+      border-top: 1px solid rgba(160, 205, 245, 0.16);
+      border-right: 1px solid rgba(160, 205, 245, 0.16);
+      border-bottom: 1px solid rgba(160, 205, 245, 0.16);
+      border-radius: 0 8px 8px 0;
+      padding: 11px 14px;
+      color: rgba(236, 244, 252, 0.88);
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      pointer-events: auto;
+    }
+
+    #snowNoteToast.toast-hidden {
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+    }
+
+    .toast-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: rgba(255, 174, 102, 0.92);
+      margin-bottom: 4px;
+    }
+
+    .toast-badge {
+      background: rgba(255, 136, 56, 0.18);
+      border: 1px solid rgba(255, 152, 72, 0.36);
+      color: #ffb87a;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+    }
+
+    .toast-close {
+      background: none;
+      border: none;
+      color: rgba(190, 215, 238, 0.55);
+      font-size: 14px;
+      cursor: pointer;
+      padding: 0 3px;
+      line-height: 1;
+    }
+
+    .toast-close:hover {
+      color: #ffffff;
+    }
+
+    .toast-meta {
+      font-size: 11px;
+      color: rgba(165, 202, 235, 0.72);
+      margin-bottom: 6px;
+    }
+
+    .toast-msg {
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: rgba(245, 238, 230, 0.90);
+      margin-bottom: 9px;
+      word-break: break-word;
+    }
+
+    .toast-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toast-btn {
+      background: rgba(14, 26, 42, 0.65);
+      border: 1px solid rgba(150, 196, 235, 0.25);
+      color: rgba(215, 234, 250, 0.85);
+      padding: 4px 9px;
+      border-radius: 4px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .toast-btn:hover {
+      background: rgba(255, 132, 56, 0.26);
+      border-color: rgba(255, 154, 68, 0.75);
+      color: #ffffff;
+    }
+
+    .toast-btn-spark {
+      border-color: rgba(255, 145, 66, 0.45);
+      color: #ffbe85;
+    }
+
+    /* 树洞全屏模态框 */
+    #treeHoleModal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(3, 8, 15, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #treeHoleModal.modal-open {
+      display: flex;
+    }
+
+    .treehole-dialog {
+      width: 540px;
+      max-width: 94vw;
+      max-height: 84vh;
+      background: rgba(8, 17, 29, 0.94);
+      border: 1px solid rgba(145, 195, 238, 0.32);
+      border-top: 2px solid rgba(255, 145, 68, 0.85);
+      border-radius: 10px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85);
+      color: #e4f0fb;
+    }
+
+    .th-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .th-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      color: #ffcaa0;
+    }
+
+    .th-sub {
+      font-size: 11.5px;
+      color: rgba(175, 210, 240, 0.72);
+      margin-top: 2px;
+    }
+
+    .th-close-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #cce2f5;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .th-composer {
+      background: rgba(4, 10, 18, 0.65);
+      border: 1px solid rgba(135, 185, 228, 0.22);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .th-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .th-nick-input {
+      background: rgba(12, 24, 38, 0.85);
+      border: 1px solid rgba(140, 190, 235, 0.30);
+      color: #eef6ff;
+      padding: 5px 9px;
+      border-radius: 5px;
+      font-size: 12px;
+      width: 165px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .th-tag-pill {
+      background: rgba(14, 26, 42, 0.75);
+      border: 1px solid rgba(140, 190, 235, 0.25);
+      color: rgba(200, 225, 248, 0.78);
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .th-tag-pill.active {
+      background: rgba(255, 132, 56, 0.25);
+      border-color: rgba(255, 154, 68, 0.85);
+      color: #ffd8b3;
+    }
+
+    .th-textarea {
+      width: 100%;
+      height: 64px;
+      resize: none;
+      background: rgba(10, 20, 34, 0.85);
+      border: 1px solid rgba(140, 190, 235, 0.26);
+      border-radius: 6px;
+      padding: 8px 10px;
+      color: #f2f8ff;
+      font-size: 12.5px;
+      line-height: 1.5;
+      font-family: inherit;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .th-textarea:focus, .th-nick-input:focus {
+      outline: none;
+      border-color: rgba(255, 154, 68, 0.8);
+    }
+
+    .th-submit-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .th-loc-hint {
+      font-size: 11px;
+      color: rgba(170, 206, 238, 0.68);
+    }
+
+    .th-submit-btn {
+      background: linear-gradient(135deg, #e06d28 0%, #c84b12 100%);
+      border: 1px solid rgba(255, 186, 128, 0.65);
+      color: #ffffff;
+      padding: 7px 15px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+    }
+
+    .th-submit-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .th-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-right: 4px;
+      max-height: 310px;
+    }
+
+    .th-item {
+      background: rgba(11, 22, 36, 0.68);
+      border: 1px solid rgba(135, 185, 228, 0.18);
+      border-left: 2px solid rgba(255, 142, 64, 0.65);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .th-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: rgba(175, 210, 240, 0.78);
+      margin-bottom: 5px;
+    }
+
+    .th-item-msg {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #f3ece4;
+      margin-bottom: 7px;
+      word-break: break-word;
+    }
+
+    .th-item-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: rgba(160, 196, 228, 0.62);
+    }
+
+    /* ── 克苏鲁神话（拉莱耶深渊）模式 UI 专属配色：深海腐绿 #050d0e ~ #0f2422 + 病态幽绿 #39ff9a + 旧铜金 #c8a86b ── */
+    body.cthulhu-mode .telemetry-block {
+      background: rgba(5, 13, 14, 0.76);
+      border-color: rgba(57, 255, 154, 0.34);
+      border-left: 3px solid #39ff9a;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65), 0 0 16px rgba(57, 255, 154, 0.10);
+    }
+    body.cthulhu-mode .telemetry-title {
+      color: #39ff9a;
+      text-shadow: 0 0 10px rgba(57, 255, 154, 0.35);
+    }
+    body.cthulhu-mode .telemetry-stats {
+      color: #9ec5bc;
+    }
+    body.cthulhu-mode .stat-cold {
+      color: #39ff9a;
+    }
+    body.cthulhu-mode .stat-accent {
+      color: #d4b26f;
+    }
+    body.cthulhu-mode .hud-btn {
+      background: rgba(5, 13, 14, 0.74);
+      border-color: rgba(57, 255, 154, 0.32);
+      color: #b8e2d4;
+    }
+    body.cthulhu-mode .hud-btn:hover {
+      background: rgba(57, 255, 154, 0.16);
+      border-color: #39ff9a;
+      color: #ffffff;
+    }
+    body.cthulhu-mode .hud-btn-treehole {
+      border-color: rgba(212, 178, 111, 0.58);
+      color: #e6cca0;
+      background: rgba(15, 36, 34, 0.78);
+    }
+    body.cthulhu-mode #snowNoteToast {
+      background: rgba(5, 13, 14, 0.78);
+      border-color: rgba(57, 255, 154, 0.32);
+      border-left: 3px solid #39ff9a;
+    }
+    body.cthulhu-mode .toast-header {
+      color: #d4b26f;
+    }
+    body.cthulhu-mode .toast-badge {
+      background: rgba(57, 255, 154, 0.14);
+      border-color: rgba(57, 255, 154, 0.42);
+      color: #39ff9a;
+    }
+    body.cthulhu-mode .toast-btn-spark {
+      border-color: rgba(57, 255, 154, 0.48);
+      color: #7affbe;
+      background: rgba(15, 36, 34, 0.65);
+    }
+    body.cthulhu-mode .treehole-dialog {
+      background: linear-gradient(165deg, rgba(5, 13, 14, 0.96) 0%, rgba(15, 36, 34, 0.96) 100%);
+      border-color: rgba(57, 255, 154, 0.38);
+    }
+    body.cthulhu-mode .th-title {
+      color: #39ff9a;
+    }
+    body.cthulhu-mode .th-item {
+      background: rgba(5, 13, 14, 0.75);
+      border-color: rgba(57, 255, 154, 0.22);
+      border-left: 2px solid #39ff9a;
+    }
+    body.cthulhu-mode .prompt-pill {
+      background: rgba(5, 13, 14, 0.34);
+      border-color: rgba(57, 255, 154, 0.26);
+      color: rgba(196, 236, 220, 0.62);
+    }
+    body.cthulhu-mode .prompt-dot {
+      background: rgba(57, 255, 154, 0.68);
+      box-shadow: 0 0 8px rgba(57, 255, 154, 0.55);
+    }
+  </style>
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="glCanvas"></canvas>
+  <canvas id="fgCanvas"></canvas>
+</div>
+
+<!-- 顶部环境与感官遥测 -->
+<div id="hudTop">
+  <div class="telemetry-block">
+    <div class="telemetry-title" id="vistaNameLabel">极夜血蚀 · 万仞断魂雪岭 // ALT 5,420M</div>
+    <div class="telemetry-stats">
+      <span><span id="labelStat1">环境温度</span> <b class="stat-cold" id="tempReadout">-38.4°C</b></span>
+      <span><span id="labelStat2">暴风雪风速</span> <b class="stat-cold" id="windReadout">26.8 m/s</b></span>
+      <span><span id="labelStat3">独行里程</span> <b class="stat-accent" id="distReadout">0.0 m</b></span>
+      <span><span id="labelStat4">已燃香烟</span> <b class="stat-accent" id="cigCountReadout">第 1 支</b></span>
+    </div>
+  </div>
+
+  <div id="topControls">
+    <button class="hud-btn hud-btn-treehole" id="btnTreeHole" title="查看留言或在当前位置留下你的烟蒂心事 (G)">💬 风雪树洞 [G]</button>
+    <button class="hud-btn" id="btnVista" title="切换宏大奇观天象 (V)">🌌 切换奇观天象 [V]</button>
+    <button class="hud-btn" id="btnTapAsh" title="食指轻弹烟灰 (右键 / E)">✨ 弹烟灰 [右键/E]</button>
+    <button class="hud-btn" id="btnLighter" title="左手花式把玩 Zippo 打火机 (F / 点击左手火机)">🔥 把玩火机 [F]</button>
+    <button class="hud-btn" id="btnNewCig" title="拇指扣弹烟蒂并从兜里掏新烟 (R)">🚬 弹烟蒂换烟 [R]</button>
+    <button class="hud-btn" id="btnAudio" title="开启/静音暴风雪与呼吸音效 (M)">🔊 音效: 开 [M]</button>
+  </div>
+</div>
+
+<!-- 雪地拾遗 · 旅人余烬浮窗 (随独行里程在雪地中偶遇其他真实玩家的留言) -->
+<div id="snowNoteToast">
+  <div class="toast-header">
+    <span><span id="toastHeaderPrefix">🔥 雪地拾遗</span> · <b id="toastDistText">15.0m 处</b></span>
+    <span class="toast-badge" id="toastTagText">#戒烟打卡</span>
+    <button class="toast-close" id="btnToastClose" title="暂时收起">×</button>
+  </div>
+  <div class="toast-meta" id="toastMetaText">极夜独行客·#409A · 已燃第 3 支 · 01:18</div>
+  <div class="toast-msg" id="toastMsgText">“戒烟第 18 天，现实里忍住了没碰，深夜睡不着来这暴风雪里替自己点一根。”</div>
+  <div class="toast-actions">
+    <button class="toast-btn toast-btn-spark" id="btnToastSpark"><span id="toastSparkLabel">🔥 借火共鸣</span> (<span id="toastSparkCount">42</span>)</button>
+    <button class="toast-btn" id="btnToastNext">⏭ 下一处余烬</button>
+    <button class="toast-btn" id="btnToastWrite">✍️ 留下一句</button>
+  </div>
+</div>
+
+<!-- 极夜风雪树洞 · 旅人余烬录弹窗 -->
+<div id="treeHoleModal">
+  <div class="treehole-dialog" id="treeHoleDialog">
+    <div class="th-head">
+      <div>
+        <div class="th-title" id="thModalTitle">🔥 极夜风雪树洞 // 旅人雪地余烬录</div>
+        <div class="th-sub" id="thModalSub">每一枚弹入暴风雪的烟蒂，都藏着一位深夜独行者留给风雪的话</div>
+      </div>
+      <button class="th-close-btn" id="btnCloseTreeHole">×</button>
+    </div>
+
+    <div class="th-composer">
+      <div class="th-row">
+        <span style="font-size:11.5px;color:#9fc5e8;">旅人代号</span>
+        <input type="text" class="th-nick-input" id="nickInput" maxlength="20" placeholder="极夜独行客" />
+        <button class="th-tag-pill active" data-tag="戒烟打卡">#戒烟打卡</button>
+        <button class="th-tag-pill" data-tag="深夜失眠">#深夜失眠</button>
+        <button class="th-tag-pill" data-tag="独行心事">#独行心事</button>
+        <button class="th-tag-pill" data-tag="借个火">#借个火</button>
+      </div>
+      <textarea class="th-textarea" id="noteInput" maxlength="110" placeholder="写下一句留给这片暴风雪的话（点击下方按钮后，将随你手中的烟蒂一同弹入当前雪地，所有走过这里的旅人都能捡到）…"></textarea>
+      <div class="th-submit-row">
+        <span class="th-loc-hint" id="thCurrentLocHint">📍 将埋入雪原坐标：距起点 0.0 m 处</span>
+        <button class="th-submit-btn" id="btnSubmitNote">🚬 弹落烟蒂 · 埋入当前雪地</button>
+      </div>
+    </div>
+
+    <div style="font-size:12px;color:#9fc5e8;display:flex;justify-content:space-between;">
+      <span>🌨️ 风雪古道沿途余烬 (<b id="thTotalNotesCount">8</b> 处)</span>
+      <span style="font-size:11px;color:rgba(160,198,232,0.65);">点击“🔥 借火”为陌生旅人点亮余温</span>
+    </div>
+    <div class="th-list" id="noteListContainer"></div>
+  </div>
+</div>
+
+<!-- 香烟燃烧进度微缩条 -->
+<div id="cigProgressWrap">
+  <span class="cig-status-tag" id="stateTagText">未点燃 · 迎风执烟</span>
+  <div class="cig-bar-outer">
+    <div class="cig-filter-seg"></div>
+    <div class="cig-tobacco-seg" id="cigTobaccoBar"></div>
+  </div>
+</div>
+
+<!-- 底部动作提示 -->
+<div id="bottomPrompt">
+  <div class="prompt-pill" id="promptPill">
+    <span class="prompt-dot"></span>
+    <span id="promptMainText">点击屏幕 · 左手开盖打火点烟 → 关盖深吸 → 吐烟</span>
+  </div>
+  <div class="prompt-sub">左键深吸 · F 键(或点左手)把玩打火机 · 右键/E 键食指弹烟灰 · R 键弹烟蒂换烟 · W/↑ 疾行</div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 1. 画布初始化与原图像素手部精灵加载
+  // ══════════════════════════════════════════════════════════════════════════
+  const glCanvas = document.getElementById('glCanvas');
+  const fgCanvas = document.getElementById('fgCanvas');
+  const ctx = fgCanvas.getContext('2d');
+
+  let W = window.innerWidth;
+  let H = window.innerHeight;
+  let DPR = Math.min(window.devicePixelRatio || 1, 1.75);
+
+  // 加载从用户上传原图中精确抠取的像素手部（左手火机四态含拇指下压搓轮帧 + 右手8帧前后手指分层图集）、像素火苗与像素青烟图层
+  const sprites = {
+    leftClosed: new Image(),
+    leftHalf: new Image(),
+    leftOpen: new Image(),
+    leftStrike: new Image(),
+    rightBackSheet: new Image(),
+    rightFrontSheet: new Image(),
+    pixelFlame: new Image(),
+    pixelSmoke: new Image(),
+    loadedCount: 0
+  };
+
+  // 180x167 原生 1x 像素网格离屏合成缓冲（用于将动态变短与前倾的像素香烟夹在右手中指背层与食指/拇指前层之间）
+  const rightCompCanvas = document.createElement('canvas');
+  rightCompCanvas.width = 180;
+  rightCompCanvas.height = 167;
+  const rightCompCtx = rightCompCanvas.getContext('2d');
+  rightCompCtx.imageSmoothingEnabled = false;
+
+  function onSpriteLoad() {
+    sprites.loadedCount++;
+  }
+  sprites.leftClosed.onload = onSpriteLoad;
+  sprites.leftHalf.onload = onSpriteLoad;
+  sprites.leftOpen.onload = onSpriteLoad;
+  sprites.leftStrike.onload = onSpriteLoad;
+  sprites.rightBackSheet.onload = onSpriteLoad;
+  sprites.rightFrontSheet.onload = onSpriteLoad;
+  sprites.pixelFlame.onload = onSpriteLoad;
+  sprites.pixelSmoke.onload = onSpriteLoad;
+
+  sprites.leftClosed.src = './assets/left_hand_closed.png';
+  sprites.leftHalf.src = './assets/left_hand_half.png';
+  sprites.leftOpen.src = './assets/left_hand_open.png';
+  sprites.leftStrike.src = './assets/left_hand_strike.png';
+  sprites.rightBackSheet.src = './assets/right_back_sheet.png';
+  sprites.rightFrontSheet.src = './assets/right_front_sheet.png';
+  sprites.pixelFlame.src = './assets/pixel_flame.png';
+  sprites.pixelSmoke.src = './assets/pixel_smoke.png';
+
+  // 4 套宏大奇观天象配置：默认原版极夜黑日蚀 + 3 大克苏鲁拉莱耶深渊奇观（【旧日凝视】、【虚空裂隙】、【猩红蚀月】）
+  const VISTAS = [
+    {
+      name: '极夜血蚀 · 万仞断魂雪岭 // ALT 5,420M',
+      skyTop: [0.02, 0.05, 0.12],
+      skyHorizon: [0.14, 0.21, 0.31],
+      eclipseColor: [1.0, 0.44, 0.15],
+      auroraColor: [0.22, 0.68, 0.86],
+      fogTint: [0.11, 0.17, 0.25],
+      themeId: 0,
+      isCthulhu: false
+    },
+    {
+      name: '拉莱耶边缘 · 沉没巨石阵 // DEPTH -4,890M · 【旧日凝视】',
+      skyTop: [0.020, 0.051, 0.055],      // #050d0e 深海腐绿黑曜石
+      skyHorizon: [0.059, 0.141, 0.133],  // #0f2422 湿冷深渊雾线
+      eclipseColor: [0.94, 0.08, 0.15],   // 腥红深渊巨眼微光
+      auroraColor: [0.224, 1.00, 0.604],  // #39ff9a 不可名状幽绿荧光
+      fogTint: [0.035, 0.086, 0.082],     // 指数浓雾底色
+      themeId: 3,
+      isCthulhu: true
+    },
+    {
+      name: '拉莱耶深渊 · 非欧几里得祭坛 // DEPTH -5,620M · 【虚空裂隙】',
+      skyTop: [0.020, 0.043, 0.051],      // #050b0d
+      skyHorizon: [0.110, 0.055, 0.145],  // #4b1d52 虚空暗紫交织深海腐绿
+      eclipseColor: [0.224, 1.00, 0.604], // #39ff9a 幽绿时空裂缝核心
+      auroraColor: [0.380, 0.125, 0.435], // #4b1d52 虚空暗紫光晕
+      fogTint: [0.042, 0.078, 0.082],
+      themeId: 4,
+      isCthulhu: true
+    },
+    {
+      name: '拉莱耶遗迹 · 沉没神庙巨门 // DEPTH -6,660M · 【猩红蚀月】',
+      skyTop: [0.032, 0.022, 0.038],      // 虚空暗紫黑顶
+      skyHorizon: [0.155, 0.038, 0.065],  // 暗红血雾地平线
+      eclipseColor: [0.92, 0.07, 0.13],   // 猩红蚀月不祥暗红光晕
+      auroraColor: [0.224, 0.88, 0.54],   // 幽绿微光点缀
+      fogTint: [0.068, 0.035, 0.048],
+      themeId: 5,
+      isCthulhu: true
+    }
+  ];
+  let currentVistaIdx = 0;
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 2. Web Audio 纯程序化物理感官音效引擎 (狂风、踏雪、Zippo清脆打火、烟丝燃烧、深呼吸)
+  // ══════════════════════════════════════════════════════════════════════════
+  const Sfx = {
+    ctx: null,
+    muted: false,
+    windGain: null,
+    windFilter1: null,
+    windFilter2: null,
+    flameGain: null,
+    inhaleGain: null,
+    inhaleFilter: null,
+    initialized: false,
+
+    init() {
+      if (this.initialized) {
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+      this.initialized = true;
+
+      const sr = this.ctx.sampleRate;
+      const bufLen = sr * 4;
+      const noiseBuf = this.ctx.createBuffer(2, bufLen, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const data = noiseBuf.getChannelData(ch);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < bufLen; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.035;
+          b6 = white * 0.115926;
+        }
+      }
+
+      const windSrc = this.ctx.createBufferSource();
+      windSrc.buffer = noiseBuf;
+      windSrc.loop = true;
+
+      this.windFilter1 = this.ctx.createBiquadFilter();
+      this.windFilter1.type = 'bandpass';
+      this.windFilter1.frequency.value = 280;
+      this.windFilter1.Q.value = 2.8;
+
+      this.windFilter2 = this.ctx.createBiquadFilter();
+      this.windFilter2.type = 'bandpass';
+      this.windFilter2.frequency.value = 620;
+      this.windFilter2.Q.value = 5.5;
+
+      this.windGain = this.ctx.createGain();
+      this.windGain.gain.value = 0.28;
+
+      windSrc.connect(this.windFilter1);
+      windSrc.connect(this.windFilter2);
+      this.windFilter1.connect(this.windGain);
+      this.windFilter2.connect(this.windGain);
+      this.windGain.connect(this.ctx.destination);
+      windSrc.start();
+
+      const flameSrc = this.ctx.createBufferSource();
+      flameSrc.buffer = noiseBuf;
+      flameSrc.loop = true;
+      const flameFilter = this.ctx.createBiquadFilter();
+      flameFilter.type = 'lowpass';
+      flameFilter.frequency.value = 420;
+      this.flameGain = this.ctx.createGain();
+      this.flameGain.gain.value = 0.0;
+      flameSrc.connect(flameFilter);
+      flameFilter.connect(this.flameGain);
+      this.flameGain.connect(this.ctx.destination);
+      flameSrc.start();
+
+      const inhSrc = this.ctx.createBufferSource();
+      inhSrc.buffer = noiseBuf;
+      inhSrc.loop = true;
+      this.inhaleFilter = this.ctx.createBiquadFilter();
+      this.inhaleFilter.type = 'bandpass';
+      this.inhaleFilter.frequency.value = 1350;
+      this.inhaleFilter.Q.value = 1.6;
+      this.inhaleGain = this.ctx.createGain();
+      this.inhaleGain.gain.value = 0.0;
+      inhSrc.connect(this.inhaleFilter);
+      this.inhaleFilter.connect(this.inhaleGain);
+      this.inhaleGain.connect(this.ctx.destination);
+      inhSrc.start();
+    },
+
+    updateContinuous(time, gustFactor, flameActive, inhaleIntensity) {
+      if (!this.initialized || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      if (this.muted) {
+        this.windGain.gain.setTargetAtTime(0, now, 0.08);
+        this.flameGain.gain.setTargetAtTime(0, now, 0.05);
+        this.inhaleGain.gain.setTargetAtTime(0, now, 0.05);
+        return;
+      }
+
+      const f1 = 210 + gustFactor * 190 + Math.sin(time * 0.7) * 45;
+      const f2 = 520 + gustFactor * 360 + Math.cos(time * 1.1) * 90;
+      this.windFilter1.frequency.setTargetAtTime(f1, now, 0.12);
+      this.windFilter2.frequency.setTargetAtTime(f2, now, 0.12);
+      this.windGain.gain.setTargetAtTime(0.22 + gustFactor * 0.18, now, 0.12);
+
+      const targetFlame = flameActive ? (0.12 + Math.sin(time * 24) * 0.04) : 0;
+      this.flameGain.gain.setTargetAtTime(targetFlame, now, 0.04);
+
+      this.inhaleGain.gain.setTargetAtTime(inhaleIntensity * 0.16, now, 0.05);
+      this.inhaleFilter.frequency.setTargetAtTime(1100 + inhaleIntensity * 750, now, 0.05);
+    },
+
+    playSnowStep() {
+      if (!this.initialized || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const dur = 0.19;
+      const sr = this.ctx.sampleRate;
+      const buf = this.ctx.createBuffer(1, Math.floor(sr * dur), sr);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const env = Math.sin((i / data.length) * Math.PI);
+        const grain = (i % 140 < 75) ? 1.0 : 0.25;
+        data[i] = (Math.random() * 2 - 1) * env * grain;
+      }
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1450 + (Math.random() - 0.5) * 260;
+      bp.Q.value = 1.4;
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.11, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.ctx.destination);
+      src.start(now);
+
+      const osc = this.ctx.createOscillator();
+      const og = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(75, now);
+      osc.frequency.exponentialRampToValueAtTime(32, now + 0.14);
+      og.gain.setValueAtTime(0.12, now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(og);
+      og.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    },
+
+    playZippoOpen() {
+      if (!this.initialized || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const freqs = [1920, 3580, 5240];
+      freqs.forEach((f, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.985, now + 0.32);
+        const amp = idx === 0 ? 0.14 : (idx === 1 ? 0.09 : 0.05);
+        g.gain.setValueAtTime(amp, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.34 - idx * 0.06);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      });
+    },
+
+    playZippoClose() {
+      if (!this.initialized || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      // 清脆厚实的黄铜火机合盖咔哒声 (Snap / Clack)
+      const freqs = [1080, 2240, 3420];
+      freqs.forEach((f, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.085);
+        const amp = idx === 0 ? 0.18 : (idx === 1 ? 0.11 : 0.05);
+        g.gain.setValueAtTime(amp, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.09 - idx * 0.015);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.095);
+      });
+    },
+
+    playFlintStrike() {
+      if (!this.initialized || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const sr = this.ctx.sampleRate;
+      const dur = 0.14;
+      const buf = this.ctx.createBuffer(1, Math.floor(sr * dur), sr);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const t = i / data.length;
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 1.5);
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 2600;
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.28, now);
+      g.gain.exponentialRampToValueAtTime(0.01, now + dur);
+
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(this.ctx.destination);
+      src.start(now);
+
+      const osc = this.ctx.createOscillator();
+      const og = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(140, now + 0.05);
+      osc.frequency.exponentialRampToValueAtTime(52, now + 0.25);
+      og.gain.setValueAtTime(0.18, now + 0.05);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(og);
+      og.connect(this.ctx.destination);
+      osc.start(now + 0.05);
+      osc.stop(now + 0.27);
+    },
+
+    playTobaccoCrackle(withHeartbeat = false) {
+      if (!this.initialized || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(2200 + Math.random() * 1800, now);
+      osc.frequency.exponentialRampToValueAtTime(600, now + 0.025);
+      g.gain.setValueAtTime(0.055, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.03);
+
+      if (withHeartbeat) {
+        const hb = this.ctx.createOscillator();
+        const hbg = this.ctx.createGain();
+        hb.type = 'sine';
+        hb.frequency.setValueAtTime(58, now);
+        hb.frequency.exponentialRampToValueAtTime(34, now + 0.18);
+        hbg.gain.setValueAtTime(0.18, now);
+        hbg.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        hb.connect(hbg);
+        hbg.connect(this.ctx.destination);
+        hb.start(now);
+        hb.stop(now + 0.21);
+      }
+    },
+
+    playExhaleBreath() {
+      if (!this.initialized || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const sr = this.ctx.sampleRate;
+      const dur = 1.45;
+      const buf = this.ctx.createBuffer(1, Math.floor(sr * dur), sr);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const t = i / data.length;
+        const env = Math.sin(Math.pow(t, 0.65) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(760, now);
+      bp.frequency.exponentialRampToValueAtTime(380, now + dur);
+      bp.Q.value = 1.9;
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.005, now + dur);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.ctx.destination);
+      src.start(now);
+    },
+
+    playAshTap() {
+      if (!this.initialized || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      // 食指轻扣烟身的清脆微响
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.045);
+      g.gain.setValueAtTime(0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    },
+
+    playFingerFlick() {
+      if (!this.initialized || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      // 大拇指扣中指弹飞烟蒂的脆响
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.065);
+      g.gain.setValueAtTime(0.19, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.075);
+    },
+
+    playButtSizzleInSnow() {
+      if (!this.initialized || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      // 滚烫烟蒂落入积雪中的“滋啦”白汽熄灭声
+      const sr = this.ctx.sampleRate;
+      const dur = 0.36;
+      const buf = this.ctx.createBuffer(1, Math.floor(sr * dur), sr);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const t = i / data.length;
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 1.4);
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(4400, now);
+      bp.frequency.exponentialRampToValueAtTime(2600, now + dur);
+      bp.Q.value = 2.4;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.ctx.destination);
+      src.start(now);
+    },
+
+    playPocketRustle() {
+      if (!this.initialized || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      // 右手伸入防寒大衣兜摸出新烟的布料摩挲声
+      const sr = this.ctx.sampleRate;
+      const dur = 0.32;
+      const buf = this.ctx.createBuffer(1, Math.floor(sr * dur), sr);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const t = i / data.length;
+        const env = Math.sin(t * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 540;
+      bp.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.11, now);
+      g.gain.exponentialRampToValueAtTime(0.002, now + dur);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.ctx.destination);
+      src.start(now);
+    }
+  };
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 3. WebGL 解析式多层 3D 刀削雪峰、冰蓝拱形雪道与远古巨神石碑/断拱着色器
+  // ══════════════════════════════════════════════════════════════════════════
+  let gl = null;
+  let glProgram = null;
+  let glUniforms = {};
+
+  function initWebGLWorld() {
+    gl = glCanvas.getContext('webgl', { antialias: false, depth: false, stencil: false, alpha: false });
+    if (!gl) return false;
+
+    const vsSource = `
+      attribute vec2 aPos;
+      varying vec2 vUv;
+      void main() {
+        vUv = aPos * 0.5 + 0.5;
+        gl_Position = vec4(aPos, 0.0, 1.0);
+      }
+    `;
+
+    const fsSource = `
+      precision highp float;
+      varying vec2 vUv;
+      uniform vec2 uRes;
+      uniform float uTime;
+      uniform float uWalkZ;
+      uniform vec2 uCamLook;
+      uniform float uCamBobY;
+      uniform float uCamRoll;
+      uniform float uFovScale;
+      uniform vec3 uSkyTop;
+      uniform vec3 uSkyHorizon;
+      uniform vec3 uEclipseColor;
+      uniform vec3 uAuroraColor;
+      uniform vec3 uFogTint;
+      uniform float uThemeId;
+      uniform vec3 uEmberLight;
+      uniform vec2 uEyeGaze;
+      uniform vec4 uEyeState;
+
+      float hash(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p = rot * p * 2.03;
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      float ridgeNoise(vec2 p) {
+        mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+        float v = 0.0;
+        float a = 0.55;
+        for (int i = 0; i < 4; i++) {
+          float n = 1.0 - abs(noise(p) * 2.0 - 1.0);
+          v += a * (n * n);
+          p = rot * p * 2.12 + vec2(1.7, 3.1);
+          a *= 0.48;
+        }
+        return v;
+      }
+
+      // 蜿蜒雪道中心线 X(z)
+      float trailCenter(float z) {
+        return sin(z * 0.03) * 3.5;
+      }
+
+      vec2 intersectBox(vec3 ro, vec3 rd, vec3 boxCenter, vec3 boxHalfSize, out vec3 hitNormal) {
+        vec3 m = 1.0 / (rd + sign(rd) * 1e-6);
+        vec3 n = m * (ro - boxCenter);
+        vec3 k = abs(m) * boxHalfSize;
+        vec3 t1 = -n - k;
+        vec3 t2 = -n + k;
+        float tN = max(max(t1.x, t1.y), t1.z);
+        float tF = min(min(t2.x, t2.y), t2.z);
+        if (tN > tF || tF < 0.0) {
+          hitNormal = vec3(0.0);
+          return vec2(-1.0);
+        }
+        hitNormal = -sign(rd) * step(t1.yzx, t1.xyz) * step(t1.zxy, t1.xyz);
+        return vec2(tN, tF);
+      }
+
+      void main() {
+        vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+        uv *= uFovScale;
+
+        float cr = cos(uCamRoll), sr = sin(uCamRoll);
+        uv = mat2(cr, -sr, sr, cr) * uv;
+
+        float pathX = trailCenter(uWalkZ);
+        vec3 ro = vec3(pathX, 2.2 + uCamBobY, uWalkZ);
+        vec3 rd = normalize(vec3(uv.x + uCamLook.x * 0.85, uv.y + uCamLook.y * 0.65 + 0.04, 1.15));
+
+        // ── 1. 天穹、极光/深渊云雾与奇观天象（原版黑日食 / 克苏鲁三大奇观：【旧日凝视】、【虚空裂隙】、【猩红蚀月】）──
+        bool isCthulhu = (uThemeId > 2.5);
+        float skyGrad = clamp(rd.y * 1.55 + 0.14, 0.0, 1.0);
+        vec3 col = mix(uSkyHorizon, uSkyTop, pow(skyGrad, 0.65));
+
+        if (isCthulhu) {
+          // 深海腐绿 (#050d0e~#0f2422) 与虚空暗紫 (#4b1d52) 压抑交织天幕
+          float voidWave = fbm(rd.xy * 2.8 + vec2(uTime * 0.05, -uTime * 0.04));
+          col = mix(col, vec3(0.294, 0.114, 0.322) * 0.45, voidWave * smoothstep(-0.05, 0.48, rd.y));
+        }
+
+        vec3 sunDir = isCthulhu
+          ? normalize(vec3(0.02, 0.305, 0.952))
+          : normalize(vec3(0.11, 0.30, 0.947));
+        float sunDot = max(0.0, dot(rd, sunDir));
+
+        if (rd.y > 0.02) {
+          vec2 starUv = rd.xy / (rd.z + 1.2) * 160.0;
+          vec2 si = floor(starUv);
+          vec2 sf = fract(starUv) - 0.5;
+          float sh = hash(si);
+          if (sh > 0.965) {
+            float starDist = length(sf);
+            float twinkle = 0.55 + 0.45 * sin(uTime * (2.5 + sh * 6.0) + sh * 40.0);
+            float starBri = smoothstep(0.24, 0.02, starDist) * twinkle * smoothstep(0.02, 0.28, rd.y) * (1.0 - pow(sunDot, 5.0));
+            vec3 starCol = isCthulhu ? mix(vec3(0.224, 1.0, 0.604), vec3(0.75, 0.45, 0.88), sh) : vec3(0.78, 0.88, 1.0);
+            col += starCol * starBri * (isCthulhu ? 0.65 : 0.85);
+          }
+        }
+
+        if (!isCthulhu) {
+          // ── 原版场景：放射日冕与黑日食圆盘 ──
+          vec2 eclipseDelta = rd.xy - sunDir.xy;
+          float eclipseAngle = atan(eclipseDelta.y, eclipseDelta.x);
+          float coronaRays = 0.75 + 0.25 * sin(eclipseAngle * 14.0 + uTime * 0.6) * cos(eclipseAngle * 9.0 - uTime * 0.4);
+          float prominence = fbm(vec2(eclipseAngle * 3.5, uTime * 0.45));
+          float eclipseRing = smoothstep(0.979, 0.9875, sunDot) * (1.0 - smoothstep(0.9885, 0.9918, sunDot));
+          float corona = (pow(sunDot, 10.0) * 0.58 + pow(sunDot, 46.0) * 1.15 * coronaRays);
+          float darkDisc = smoothstep(0.989, 0.9925, sunDot);
+          col += uEclipseColor * (corona + eclipseRing * (2.6 + prominence * 1.4));
+          col = mix(col, vec3(0.008, 0.014, 0.028), darkDisc * 0.96);
+        }
+
+        if (rd.y > -0.04) {
+          vec2 aUv = rd.xz / (rd.y + 0.26) * 1.12;
+          float aur1 = fbm(aUv + vec2(uTime * 0.045, -uTime * 0.03));
+          float aur2 = fbm(aUv * 2.15 - vec2(uTime * 0.075, uTime * 0.028));
+          float curtain = smoothstep(0.40, 0.76, aur1) * smoothstep(0.32, 0.74, aur2);
+          float aurHeightMask = smoothstep(-0.02, 0.38, rd.y) * (1.0 - smoothstep(0.45, 0.88, rd.y));
+          col += uAuroraColor * curtain * aurHeightMask * (isCthulhu ? 0.65 : 1.05);
+
+          float highClouds = fbm(aUv * 0.85 + vec2(uTime * 0.09, uTime * 0.02));
+          col = mix(col, uSkyHorizon + uEclipseColor * 0.18, smoothstep(0.48, 0.85, highClouds) * smoothstep(0.45, 0.0, rd.y) * 0.38);
+        }
+
+        if (isCthulhu) {
+          // ── 克苏鲁远景动态元素 1：远方浓雾与天际线之间缓慢蠕动、若隐若现的【巨型触手剪影】 ──
+          if (rd.y > -0.05 && rd.y < 0.68) {
+            for (int tt = 0; tt < 6; tt++) {
+              float ft = float(tt);
+              float side = (tt < 3) ? -1.0 : 1.0;
+              float idx = mod(ft, 3.0);
+              float baseX = sunDir.x + side * (0.20 + idx * 0.14);
+              float maxH = 0.44 + mod(ft * 1.7, 3.0) * 0.065;
+              float hNorm = clamp((rd.y + 0.05) / maxH, 0.0, 1.0);
+              if (hNorm < 1.0) {
+                float wave1 = sin(hNorm * 7.5 - uTime * (1.05 + idx * 0.22) + ft * 2.1) * (0.018 + 0.045 * hNorm * hNorm);
+                float wave2 = cos(hNorm * 13.0 + uTime * 1.6 + ft * 3.4) * (0.008 * hNorm);
+                float curlTip = side * pow(hNorm, 3.2) * 0.055 * sin(uTime * 0.8 + ft);
+                float tentX = baseX + wave1 + wave2 + curlTip;
+                float radius = mix(0.036 - idx * 0.004, 0.002, pow(hNorm, 0.85));
+                float dx = rd.x - tentX;
+                if (abs(dx) < radius) {
+                  float cylZ = sqrt(max(0.0, 1.0 - (dx / radius) * (dx / radius)));
+                  float tipFade = smoothstep(1.0, 0.90, hNorm);
+                  float tentMask = smoothstep(radius, radius * 0.68, abs(dx)) * tipFade;
+                  float sucker = smoothstep(0.55, 0.85, sin(hNorm * 56.0 + ft * 4.0)) * smoothstep(0.32, 0.0, abs(dx / radius - side * 0.45));
+                  float rimLight = pow(1.0 - cylZ, 1.8) * smoothstep(0.0, -side * 0.8, dx / radius);
+                  vec3 tentCol = vec3(0.015, 0.032, 0.030) + vec3(0.04, 0.09, 0.08) * cylZ;
+                  tentCol += vec3(0.224, 1.0, 0.604) * sucker * 0.18;
+                  tentCol += (uEclipseColor * 0.75 + vec3(0.224, 1.0, 0.604) * 0.35) * rimLight * 0.75;
+                  // 远景浓雾遮蔽，使其若隐若现
+                  float mistFade = 0.55 + 0.35 * hNorm;
+                  col = mix(col, tentCol, tentMask * mistFade);
+                }
+              }
+            }
+
+            // ── 克苏鲁远景动态元素 2：天际浓雾中漂浮的非欧几里得【尖塔残骸】 (Floating Spire Ruins) ──
+            for (int sp = 0; sp < 4; sp++) {
+              float fsp = float(sp);
+              float sSide = (sp < 2) ? -1.0 : 1.0;
+              float sIdx = mod(fsp, 2.0);
+              float sx = sunDir.x + sSide * (0.28 + sIdx * 0.19);
+              float sy = 0.24 + sIdx * 0.11 + sin(uTime * 0.9 + fsp * 2.4) * 0.018;
+              vec2 dSpire = rd.xy - vec2(sx, sy);
+              float sTilt = sSide * (0.18 + sIdx * 0.08) + sin(uTime * 0.5 + fsp) * 0.04;
+              float cs = cos(sTilt), ss = sin(sTilt);
+              vec2 lp = mat2(cs, -ss, ss, cs) * dSpire;
+              float spireH = 0.075;
+              if (abs(lp.y) < spireH) {
+                float taper = mix(0.016, 0.0015, clamp((lp.y + spireH) / (2.0 * spireH), 0.0, 1.0));
+                // 断裂悬浮缺口
+                float gap = smoothstep(0.004, 0.009, abs(lp.y + 0.018));
+                if (abs(lp.x) < taper && gap > 0.2) {
+                  float spireMask = smoothstep(taper, taper * 0.6, abs(lp.x)) * gap;
+                  vec3 spireCol = vec3(0.02, 0.045, 0.045);
+                  float runeSlit = smoothstep(0.0025, 0.0, abs(lp.x)) * step(-0.01, lp.y) * step(lp.y, 0.045);
+                  spireCol += vec3(0.224, 1.0, 0.604) * runeSlit * (0.6 + 0.4 * sin(uTime * 3.0 + fsp));
+                  col = mix(col, spireCol, spireMask * 0.78);
+                }
+              }
+            }
+          }
+
+          vec3 eyeUp = normalize(vec3(0.0, 1.0, 0.0) - sunDir * sunDir.y);
+          vec3 eyeRight = normalize(cross(eyeUp, sunDir));
+          vec2 eyeLocal = vec2(dot(rd, eyeRight), dot(rd, eyeUp));
+          float eyeR = 0.162;
+          vec2 ep = eyeLocal / eyeR;
+          float epLen2 = dot(ep, ep);
+          float epLen = sqrt(epLen2);
+          float eclipseAngle = atan(ep.y, ep.x);
+          float stareAmt = uEyeState.z;
+
+          if (uThemeId < 3.5) {
+            // ── 天象 1【旧日凝视】：在深渊云雾中缓慢睁开与闭合的腥红/腐绿深渊巨眼，瞳孔追踪玩家视角 ──
+            float coronaRays = 0.75 + 0.25 * sin(eclipseAngle * 14.0 + uTime * 0.6) * cos(eclipseAngle * 9.0 - uTime * 0.4);
+            float prominence = fbm(vec2(eclipseAngle * 3.5, uTime * 0.45));
+            float outerRing = smoothstep(1.26, 1.01, epLen) * smoothstep(0.88, 1.00, epLen);
+            float corona = (pow(sunDot, 10.0) * 0.55 + pow(sunDot, 44.0) * (1.10 + stareAmt * 0.40) * coronaRays);
+            vec3 eyeHaloCol = mix(vec3(0.95, 0.06, 0.14), vec3(0.224, 1.0, 0.604), 0.25);
+            col += eyeHaloCol * (corona + outerRing * (2.2 + prominence * 1.3 + stareAmt * 0.8));
+
+            if (epLen < 1.04) {
+              float socketEdge = smoothstep(1.03, 0.95, epLen);
+              float sphereZ = sqrt(max(0.001, 1.0 - min(1.0, epLen2)));
+              vec3 eyeNorm = normalize(vec3(ep.x, ep.y, sphereZ));
+
+              vec2 gxy = uEyeGaze;
+              float gz = sqrt(max(0.18, 1.0 - dot(gxy, gxy)));
+              vec3 gazeDir = normalize(vec3(gxy.x, gxy.y, gz));
+              vec3 gUp = normalize(vec3(0.0, 1.0, 0.0) - gazeDir * gazeDir.y);
+              vec3 gRight = normalize(cross(gUp, gazeDir));
+              vec2 irisPos = vec2(dot(eyeNorm, gRight), dot(eyeNorm, gUp));
+              float irisDist = length(irisPos);
+              float irisAng = atan(irisPos.y, irisPos.x);
+
+              float scleraShade = pow(clamp(sphereZ, 0.0, 1.0), 0.48);
+              vec3 scleraBase = mix(vec3(0.18, 0.02, 0.04), vec3(0.88, 0.74, 0.75), scleraShade);
+              float veinWarp = fbm(irisPos * 4.6 + vec2(1.7, 3.2)) * 0.55;
+              float veinN1 = ridgeNoise(vec2(irisAng * 7.0 + veinWarp * 3.2, irisDist * 4.2));
+              float veinN2 = ridgeNoise(vec2(irisAng * 14.0 - veinWarp * 4.4, irisDist * 6.8 + 2.1));
+              float veinMask = smoothstep(0.43, 0.58, irisDist) * smoothstep(1.00, 0.66, epLen);
+              float veins = (smoothstep(0.71, 0.92, veinN1) * 0.85 + smoothstep(0.75, 0.94, veinN2) * 0.52) * veinMask;
+              vec3 eyeballCol = mix(scleraBase, vec3(0.68, 0.01, 0.04), clamp(veins * (0.86 + 0.25 * stareAmt), 0.0, 0.92));
+
+              float irisR = 0.47;
+              float pupilR = 0.175 * uEyeState.y;
+              if (irisDist < irisR + 0.03) {
+                float irisMask = smoothstep(irisR + 0.02, irisR - 0.02, irisDist);
+                float irisNormR = clamp((irisDist - pupilR) / max(0.05, irisR - pupilR), 0.0, 1.0);
+                float warpAng = irisAng + (fbm(irisPos * 11.0) - 0.5) * 0.24;
+                float fibersFine = 0.5 + 0.5 * sin(warpAng * 44.0);
+                float fibersCoarse = fbm(vec2(warpAng * 12.0, irisNormR * 6.5 - uTime * 0.12));
+                float fiberPat = mix(fibersFine, fibersCoarse, 0.52);
+                float collarette = smoothstep(0.24, 0.0, abs(irisNormR - 0.30 - 0.05 * sin(warpAng * 13.0)));
+
+                vec3 irisOuter = vec3(0.28, 0.01, 0.03);
+                vec3 irisMid   = vec3(0.96, 0.04, 0.08);
+                vec3 irisCore  = vec3(1.00, 0.24, 0.18);
+                vec3 irisCol = mix(irisOuter, irisMid, smoothstep(0.08, 0.88, fiberPat));
+                irisCol = mix(irisCol, irisCore, collarette * (0.72 + 0.28 * stareAmt));
+                irisCol += vec3(1.0, 0.05, 0.10) * stareAmt * smoothstep(0.78, 0.0, irisNormR) * 0.55;
+                // 角膜外缘微泛一圈幽绿古神侵蚀环 (#39ff9a)
+                float eldritchRim = smoothstep(0.14, 0.0, abs(irisNormR - 0.82));
+                irisCol += vec3(0.224, 1.0, 0.604) * eldritchRim * 0.28;
+
+                float limbalDark = smoothstep(0.66, 0.98, irisNormR);
+                irisCol = mix(irisCol, vec3(0.03, 0.008, 0.012), limbalDark * 0.90);
+                irisCol *= (0.45 + 0.55 * scleraShade);
+
+                float pupilMask = smoothstep(pupilR + 0.016, pupilR - 0.012, irisDist);
+                vec3 pupilCol = vec3(0.006, 0.004, 0.008);
+                float lockGlint = smoothstep(pupilR * 0.58, 0.0, irisDist) * (0.35 + 0.65 * stareAmt);
+                pupilCol += vec3(0.95, 0.04, 0.08) * lockGlint * 0.58;
+
+                vec3 fullIris = mix(irisCol, pupilCol, pupilMask);
+                eyeballCol = mix(eyeballCol, fullIris, irisMask);
+              }
+
+              vec2 specUv1 = irisPos - vec2(-0.135, 0.145) + gxy * 0.24;
+              vec2 specUv2 = irisPos - vec2(0.105, -0.115) + gxy * 0.18;
+              float spec1 = smoothstep(0.058, 0.016, length(specUv1));
+              float spec2 = smoothstep(0.032, 0.009, length(specUv2)) * 0.55;
+              eyeballCol += vec3(0.92, 0.98, 0.95) * (spec1 * 0.92 + spec2);
+              if (uEmberLight.z > 0.05) {
+                float flameSpec = smoothstep(0.042, 0.010, length(irisPos - vec2(0.06, -0.08))) * min(1.0, uEmberLight.z);
+                eyeballCol += vec3(1.0, 0.45, 0.14) * flameSpec * 0.85;
+              }
+
+              float blinkOpen = uEyeState.x;
+              float yTopOpen = 0.84 - 0.30 * ep.x * ep.x;
+              float yBotOpen = -0.84 + 0.26 * ep.x * ep.x;
+              float yClosed  = -0.08 + 0.11 * ep.x * ep.x;
+              float lidTopY = mix(yClosed, yTopOpen, clamp(blinkOpen, 0.0, 1.12));
+              float lidBotY = mix(yClosed, yBotOpen, clamp(blinkOpen, 0.0, 1.12));
+
+              float openMask = smoothstep(lidBotY - 0.018, lidBotY + 0.018, ep.y)
+                             * (1.0 - smoothstep(lidTopY - 0.018, lidTopY + 0.018, ep.y));
+
+              float topShadow = smoothstep(0.0, 0.24, lidTopY - ep.y);
+              float botShadow = smoothstep(0.0, 0.16, ep.y - lidBotY);
+              float lidAO = clamp(topShadow * botShadow, 0.10, 1.0);
+              eyeballCol *= (0.18 + 0.82 * lidAO);
+
+              float lidTex = fbm(ep * 5.5);
+              vec3 lidCol = mix(vec3(0.015, 0.032, 0.030), vec3(0.06, 0.12, 0.11), scleraShade * (0.65 + 0.35 * lidTex));
+              float topCrease = smoothstep(0.032, 0.0, abs(ep.y - (lidTopY + 0.11 + 0.04 * ep.x * ep.x)));
+              float botCrease = smoothstep(0.028, 0.0, abs(ep.y - (lidBotY - 0.09 - 0.03 * ep.x * ep.x)));
+              lidCol *= (1.0 - 0.55 * max(topCrease, botCrease));
+
+              float lidRim = smoothstep(0.034, 0.0, abs(ep.y - lidTopY)) + smoothstep(0.030, 0.0, abs(ep.y - lidBotY)) * 0.8;
+              lidCol += mix(vec3(0.95, 0.07, 0.14), vec3(0.224, 1.0, 0.604), 0.35) * lidRim * (0.65 + 0.35 * (1.0 - clamp(blinkOpen, 0.0, 1.0)));
+
+              // 云雾半掩融合感
+              float cloudVeil = fbm(ep * 2.4 + vec2(uTime * 0.12, -uTime * 0.06));
+              vec3 finalEye = mix(lidCol, eyeballCol, openMask);
+              finalEye = mix(finalEye, uSkyHorizon, smoothstep(0.58, 0.95, cloudVeil) * 0.26);
+              col = mix(col, finalEye, socketEdge);
+            }
+          } else if (uThemeId < 4.5) {
+            // ── 天象 2【虚空裂隙】：天穹撕裂出扭曲旋转的暗紫 (#4b1d52) 与幽绿 (#39ff9a) 交织时空裂缝 + 微弱几何光环 ──
+            float rotA = uTime * 0.22;
+            float ca = cos(rotA), sa = sin(rotA);
+            vec2 rEp = mat2(ca, -sa, sa, ca) * ep;
+
+            // 双层反向旋转的非欧几里得微弱几何光环 (Octagram & Hexagram Geometric Halos)
+            float poly8 = cos(atan(rEp.y, rEp.x) * 8.0) * 0.045;
+            float ring1 = smoothstep(0.032, 0.0, abs(epLen - (1.02 + poly8)));
+            vec2 rEp2 = mat2(ca, sa, -sa, ca) * ep;
+            float poly6 = cos(atan(rEp2.y, rEp2.x) * 6.0) * 0.055;
+            float ring2 = smoothstep(0.026, 0.0, abs(epLen - (0.74 + poly6)));
+            float diagLines = smoothstep(0.018, 0.0, abs(abs(rEp.x) - abs(rEp.y))) * smoothstep(1.18, 0.45, epLen) * 0.45;
+            col += vec3(0.224, 1.0, 0.604) * (ring1 * 0.85 + diagLines * 0.55);
+            col += vec3(0.58, 0.22, 0.68) * (ring2 * 0.90);
+
+            // 扭曲撕裂的时空主裂缝 (Spacetime Rift Tear)
+            float riftTilt = 0.55;
+            vec2 tearUv = mat2(cos(riftTilt), -sin(riftTilt), sin(riftTilt), cos(riftTilt)) * ep;
+            float tearWarp = (fbm(vec2(tearUv.y * 3.8 - uTime * 0.5, uTime * 0.3)) - 0.5) * 0.34;
+            float tearWidth = 0.28 * pow(max(0.0, 1.0 - abs(tearUv.y) / 1.32), 1.35);
+            float distFromSpine = abs(tearUv.x + tearWarp);
+
+            // 裂隙外围暗紫 (#4b1d52) 与幽绿 (#39ff9a) 漩涡能量场
+            float vortex = fbm(ep * 3.4 + vec2(sin(eclipseAngle * 3.0 + uTime * 0.7), cos(epLen * 4.0 - uTime * 0.8)));
+            float riftGlow = exp(-distFromSpine / max(0.03, tearWidth * 1.65)) * smoothstep(1.38, 0.1, abs(tearUv.y));
+            col += vec3(0.294, 0.114, 0.322) * riftGlow * (1.8 + vortex * 1.4);
+            col += vec3(0.224, 1.0, 0.604) * pow(riftGlow, 2.2) * (1.45 + 0.5 * sin(uTime * 3.2));
+
+            // 裂缝内部虚空深渊核
+            if (distFromSpine < tearWidth) {
+              float innerT = distFromSpine / max(0.001, tearWidth);
+              vec3 voidCore = mix(vec3(0.01, 0.02, 0.03), vec3(0.294, 0.114, 0.322), innerT * innerT);
+              float edgeArc = smoothstep(0.55, 0.98, innerT);
+              voidCore = mix(voidCore, vec3(0.224, 1.0, 0.604), edgeArc * 0.92);
+              col = mix(col, voidCore, smoothstep(tearWidth, tearWidth * 0.65, distFromSpine));
+            }
+          } else {
+            // ── 天象 3【猩红蚀月】：散发不祥暗红光晕的巨大血月，将云层与黑岩染上血色微光 ──
+            float coronaRays = 0.75 + 0.25 * sin(eclipseAngle * 10.0 + uTime * 0.4) * cos(eclipseAngle * 7.0 - uTime * 0.3);
+            float bloodHalo = pow(sunDot, 8.0) * 0.72 + pow(sunDot, 36.0) * 1.35 * coronaRays;
+            float outerRim = smoothstep(1.18, 0.98, epLen) * smoothstep(0.90, 1.00, epLen);
+            col += vec3(0.92, 0.06, 0.12) * (bloodHalo + outerRim * 2.2);
+
+            if (epLen < 1.02) {
+              float moonMask = smoothstep(1.01, 0.97, epLen);
+              float sphereZ = sqrt(max(0.001, 1.0 - min(1.0, epLen2)));
+              float craters = fbm(ep * 3.8 + vec2(1.4, 2.8));
+              float bloodVeins = ridgeNoise(ep * 5.2 - vec2(uTime * 0.03, 0.0));
+              vec3 moonBase = mix(vec3(0.18, 0.015, 0.03), vec3(0.78, 0.07, 0.11), pow(sphereZ, 0.55) * (0.45 + 0.55 * craters));
+              moonBase += vec3(1.0, 0.16, 0.14) * smoothstep(0.72, 0.95, bloodVeins) * sphereZ * 0.75;
+              // 血月边缘不祥绯红日珥与掠过月面的深渊暗云
+              float limbGlow = pow(1.0 - sphereZ, 2.2);
+              moonBase += vec3(1.0, 0.10, 0.16) * limbGlow * 0.90;
+              float passingCloud = fbm(ep * vec2(2.2, 4.5) + vec2(uTime * 0.11, 0.0));
+              moonBase = mix(moonBase, vec3(0.04, 0.01, 0.02), smoothstep(0.48, 0.85, passingCloud) * 0.55);
+              col = mix(col, moonBase, moonMask);
+            }
+          }
+        }
+
+        float lightning = 0.0;
+        if (uThemeId > 1.5) {
+          float lWave = sin(uTime * 3.7) * sin(uTime * 11.3 + 1.2);
+          lightning = smoothstep(0.88, 0.98, lWave) * 0.60;
+          vec3 lCol = (uThemeId > 2.5) ? vec3(0.92, 0.06, 0.16) : vec3(0.55, 0.72, 0.95);
+          col += lCol * lightning * max(0.0, rd.y + 0.3);
+        }
+
+        float minHitT = 1e5;
+        vec3 sceneCol = col;
+        float handLightPower = uEmberLight.z;
+
+        // ── 2. 解析式多层 3D 山体（原版：刀削雪峰 / 克苏鲁：违背几何直觉的「非欧几里得斜切黑曜石巨岩」）──
+        for (int layer = 0; layer <= 5; layer++) {
+          float fl = float(layer);
+          float layerDist = 20.0 + fl * 24.0;
+          float worldSliceZ = floor((ro.z + layerDist) / 14.0) * 14.0 + fl * 7.3;
+          float tLayer = (worldSliceZ - ro.z) / max(0.05, rd.z);
+          if (tLayer > 4.0) {
+            vec3 p = ro + rd * tLayer;
+            float sideSign = sign(p.x - trailCenter(worldSliceZ));
+            float canyonGap = abs(p.x - trailCenter(worldSliceZ));
+            float valleyOpen = smoothstep(3.2 + fl * 1.2, 16.0 + fl * 6.2, canyonGap);
+            float eyeClearance = isCthulhu ? (1.0 - 0.62 * smoothstep(0.952, 0.985, sunDot)) : 1.0;
+
+            // 克苏鲁模式下对山体采样坐标施加非欧几里得斜切折角与阶梯断层
+            float sampleX = isCthulhu ? (p.x - sideSign * max(0.0, p.y) * 0.36) : p.x;
+            float rawNoise = ridgeNoise(vec2(sampleX * (0.045 - fl * 0.004) + fl * 3.7, worldSliceZ * 0.03));
+            float hNoise = isCthulhu ? mix(rawNoise, floor(rawNoise * 5.5) / 5.5, 0.46) : rawNoise;
+            float mtnH = ((hNoise * (28.0 + fl * 15.0) + 4.0) * valleyOpen - 3.5) * eyeClearance;
+
+            if (p.y < mtnH) {
+              minHitT = tLayer;
+              float hLeft = ridgeNoise(vec2((sampleX - 0.8) * (0.045 - fl * 0.004) + fl * 3.7, worldSliceZ * 0.03));
+              float slopeX = (hLeft - rawNoise) * 6.5;
+              float ridgeRim = smoothstep(mtnH - 1.8, mtnH, p.y);
+              float rockSnow = smoothstep(-0.3, 0.45, slopeX + fbm(p.xy * 0.18) * 0.6);
+
+              vec3 mCol;
+              if (isCthulhu) {
+                // 湿冷黑曜石 (#050d0e) 与深海腐绿玄武岩 (#0f2422) + 斜切几何裂隙幽绿微光 (#39ff9a)
+                vec3 obsidianDark = vec3(0.020, 0.045, 0.048);
+                vec3 wetBasaltFace = vec3(0.059, 0.141, 0.133);
+                mCol = mix(obsidianDark, wetBasaltFace, rockSnow * 0.85);
+                float sunFacing = clamp(0.35 + slopeX * 0.75, 0.08, 1.15);
+                mCol *= (vec3(0.28, 0.45, 0.42) + uEclipseColor * sunFacing * 0.55);
+                // 棱线反光与非欧几里得斜切纹路
+                float geoStripes = smoothstep(0.86, 0.96, sin((p.x * sideSign + p.y * 1.4) * 1.8));
+                mCol += vec3(0.224, 1.0, 0.604) * geoStripes * rockSnow * 0.16;
+                mCol += (uEclipseColor * 0.65 + vec3(0.224, 1.0, 0.604) * 0.45) * ridgeRim * 0.50;
+              } else {
+                vec3 darkRock = vec3(0.04, 0.07, 0.12);
+                vec3 brightSnow = vec3(0.68, 0.82, 0.96);
+                mCol = mix(darkRock, brightSnow, rockSnow);
+                float sunFacing = clamp(0.45 + slopeX * 0.8, 0.1, 1.2);
+                mCol = mCol * (vec3(0.18, 0.30, 0.46) + uEclipseColor * sunFacing * 0.68);
+                mCol += (uEclipseColor * 0.7 + uAuroraColor * 0.4) * ridgeRim * 0.55;
+              }
+              mCol += vec3(0.5, 0.65, 0.9) * lightning;
+
+              // 克苏鲁模式下增强指数级浓雾 (FogExp2)，降低远景能见度
+              float fogDensity = isCthulhu ? 0.00054 : 0.00022;
+              float fogF = clamp(1.0 - exp(-fogDensity * tLayer * tLayer), 0.0, isCthulhu ? 0.96 : 0.92);
+              vec3 fogCol = mix(uFogTint, uSkyHorizon, 0.5) + uEclipseColor * pow(sunDot, 7.0) * 0.22;
+              sceneCol = mix(mCol, fogCol, fogF);
+              break;
+            }
+          }
+        }
+
+        // ── 3. 道路两侧巨柱与门扉（原版：方尖巨碑 / 克苏鲁：诡异倾斜的风化「拉莱耶沉没神庙立柱」与缓慢呼吸的「不可名状幽绿符文」）──
+        for (int k = 1; k <= 3; k++) {
+          float cellIdx = floor(ro.z / 32.0) + float(k);
+          float mz = cellIdx * 32.0;
+          float mCenterPath = trailCenter(mz);
+
+          for (int side = -1; side <= 1; side += 2) {
+            float fs = float(side);
+            float hVar = hash(vec2(cellIdx, fs + 3.0));
+            float pillarX = mCenterPath + fs * 11.5;
+            float baseH = 13.5 + hVar * 4.5;
+
+            // 克苏鲁模式下柱体产生违背常规直觉的诡异倾斜角
+            float tiltAngle = isCthulhu ? (sin(cellIdx * 2.7 + fs * 1.9) * 0.16 + fs * 0.06) : 0.0;
+            float ct = cos(tiltAngle), st = sin(tiltAngle);
+            mat2 tiltMat = mat2(ct, -st, st, ct);
+
+            for (int tier = 0; tier < 2; tier++) {
+              vec3 bCenter = tier == 0
+                ? vec3(pillarX, baseH * 0.5 - 4.0, mz)
+                : vec3(pillarX - fs * 0.3, baseH + 2.8, mz);
+              vec3 bSize = tier == 0
+                ? vec3(1.85, baseH * 0.5 + 4.0, 1.85)
+                : vec3(1.20, 2.8, 1.20);
+
+              vec3 localRo = ro - bCenter;
+              vec3 localRd = rd;
+              if (isCthulhu) {
+                localRo.xy = tiltMat * localRo.xy;
+                localRd.xy = tiltMat * localRd.xy;
+              }
+
+              vec3 bNorm;
+              vec2 bHit = intersectBox(localRo, localRd, vec3(0.0), bSize, bNorm);
+              if (bHit.x > 0.5 && bHit.x < minHitT) {
+                minHitT = bHit.x;
+                vec3 hp = ro + rd * bHit.x;
+                vec3 lhp = localRo + localRd * bHit.x;
+                float tex = fbm(lhp.xy * 0.45 + lhp.z * 0.45);
+
+                vec3 pillarCol;
+                if (isCthulhu) {
+                  // 风化腐蚀的深海玄武岩与湿冷黑曜石柱面 (#050d0e ~ #0f2422)
+                  float corrosion = smoothstep(0.25, 0.78, tex);
+                  pillarCol = mix(vec3(0.018, 0.042, 0.045), vec3(0.065, 0.155, 0.145), corrosion);
+                  float wetSheen = smoothstep(0.2, 0.9, bNorm.y + max(0.0, -bNorm.x * fs) * 0.4 + (tex - 0.4) * 0.45);
+                  pillarCol = mix(pillarCol, vec3(0.12, 0.28, 0.25), wetSheen * 0.45);
+                  float diff = max(0.15, dot(bNorm, sunDir));
+                  pillarCol *= (vec3(0.25, 0.42, 0.38) + uEclipseColor * diff * 0.65);
+
+                  // 缓慢明暗呼吸的「不可名状幽绿符文」 (#39ff9a)
+                  float runeBand = smoothstep(0.42, 0.0, abs(hp.y - 11.5)) + smoothstep(0.32, 0.0, abs(hp.y - 7.5)) * 0.6;
+                  float vertRune = smoothstep(0.20, 0.0, abs(lhp.x + sin(lhp.y * 1.4) * 0.22)) * step(-3.5, lhp.y) * step(lhp.y, 4.5) * 0.55;
+                  float glyphDots = smoothstep(0.76, 0.94, noise(vec2(lhp.y * 3.2, cellIdx))) * smoothstep(0.45, 0.0, abs(lhp.x));
+                  float slowBreath = 0.42 + 0.58 * (0.5 + 0.5 * sin(uTime * 1.85 + cellIdx * 1.7));
+                  pillarCol += vec3(0.224, 1.0, 0.604) * (runeBand + vertRune + glyphDots * 0.5) * slowBreath * 2.1;
+                } else {
+                  pillarCol = mix(vec3(0.05, 0.08, 0.13), vec3(0.35, 0.48, 0.64), tex * 0.7);
+                  float snowCap = smoothstep(0.2, 0.9, bNorm.y + max(0.0, -bNorm.x * fs) * 0.4 + (tex - 0.4) * 0.45);
+                  pillarCol = mix(pillarCol, vec3(0.68, 0.82, 0.96), snowCap * 0.50);
+                  float diff = max(0.15, dot(bNorm, sunDir));
+                  pillarCol *= (vec3(0.22, 0.34, 0.50) + uEclipseColor * diff * 0.85);
+
+                  float runeBand = smoothstep(0.4, 0.0, abs(hp.y - 11.5)) + smoothstep(0.3, 0.0, abs(hp.y - 7.5)) * 0.5;
+                  float vertRune = smoothstep(0.18, 0.0, abs(hp.x - pillarX)) * step(3.8, hp.y) * step(hp.y, 11.2) * 0.4;
+                  float pulse = 0.65 + 0.35 * sin(uTime * 3.5 + cellIdx);
+                  pillarCol += vec3(1.0, 0.45, 0.12) * (runeBand + vertRune) * pulse * 2.2;
+                }
+
+                // 左手打火机 / 右手烟头的暖橘色点光源映照在近处立柱上（黑暗深渊中的温暖锚点）
+                if (handLightPower > 0.01 && minHitT < 28.0) {
+                  pillarCol += vec3(1.0, 0.46, 0.14) * handLightPower * exp(-minHitT * 0.13) * (isCthulhu ? 1.25 : 0.9);
+                }
+
+                float fogDensity = isCthulhu ? 0.00052 : 0.00025;
+                float fogF = clamp(1.0 - exp(-fogDensity * minHitT * minHitT), 0.0, isCthulhu ? 0.95 : 0.92);
+                vec3 fogCol = mix(uFogTint, uSkyHorizon, 0.5);
+                sceneCol = mix(pillarCol, fogCol, fogF);
+              }
+            }
+          }
+
+          // 每隔 2 组巨柱，高空横跨一座残破石拱/沉没神庙斜切门楣
+          if (mod(cellIdx, 2.0) < 0.5) {
+            vec3 archCenter = vec3(mCenterPath, 15.8, mz);
+            vec3 aRo = ro - archCenter;
+            vec3 aRd = rd;
+            if (isCthulhu) {
+              float aTilt = sin(cellIdx * 1.9) * 0.09;
+              float ca = cos(aTilt), sa = sin(aTilt);
+              aRo.xy = mat2(ca, -sa, sa, ca) * aRo.xy;
+              aRd.xy = mat2(ca, -sa, sa, ca) * aRd.xy;
+            }
+            vec3 archNorm;
+            vec2 archHit = intersectBox(aRo, aRd, vec3(0.0), vec3(12.2, 1.25, 1.45), archNorm);
+            if (archHit.x > 0.5 && archHit.x < minHitT) {
+              vec3 hp = ro + rd * archHit.x;
+              if (abs(hp.x - mCenterPath) > 2.5 + sin(cellIdx) * 0.7) {
+                minHitT = archHit.x;
+                float tex = fbm(hp.xy * 0.4 + hp.z * 0.4);
+                vec3 archCol = isCthulhu
+                  ? mix(vec3(0.018, 0.042, 0.044), vec3(0.075, 0.175, 0.162), tex)
+                  : mix(vec3(0.05, 0.08, 0.14), vec3(0.42, 0.55, 0.72), tex);
+                archCol *= (vec3(0.22, 0.34, 0.50) + uEclipseColor * max(0.15, dot(archNorm, sunDir)) * 0.85);
+                if (isCthulhu) {
+                  float archRune = smoothstep(0.22, 0.0, abs(hp.y - 15.8));
+                  archCol += vec3(0.224, 1.0, 0.604) * archRune * (0.4 + 0.4 * sin(uTime * 1.8 + cellIdx));
+                }
+                float fogDensity = isCthulhu ? 0.00052 : 0.00025;
+                float fogF = clamp(1.0 - exp(-fogDensity * minHitT * minHitT), 0.0, 0.94);
+                sceneCol = mix(archCol, mix(uFogTint, uSkyHorizon, 0.5), fogF);
+              }
+            }
+          }
+        }
+
+        // ── 4. 地面材质（原版：厚重积雪雪道 / 克苏鲁：湿滑反光的黑色玄武岩礁石与深海淤泥地形）──
+        if (rd.y < -0.005) {
+          float tGround = (-ro.y) / rd.y;
+          if (tGround > 0.3 && tGround < minHitT && tGround < 88.0) {
+            vec3 gp = ro + rd * tGround;
+            float dx = gp.x - trailCenter(gp.z);
+            float distTrail = abs(dx);
+            float roadWidth = 9.8 + noise(gp.xz * 0.15) * 2.8;
+            if (distTrail < roadWidth) {
+              minHitT = tGround;
+
+              vec2 driftUv = vec2(gp.x * 0.36 + gp.z * 0.16, gp.z * 0.30);
+              float driftWave = fbm(driftUv);
+              float driftNext = noise(driftUv * 2.2 + vec2(0.45, 0.20));
+              float snowBump = fbm(gp.xz * 0.72);
+              float shoulderSnow = smoothstep(2.0, 7.2, distTrail);
+
+              float snowThickness = driftWave * 0.52 + snowBump * 0.34 + shoulderSnow * 0.44;
+              float driftSlope = (driftNext - driftWave) * 1.65 + (snowBump - 0.45) * 0.9;
+              float moundCrest = smoothstep(0.28, 0.78, snowThickness + driftSlope * 0.32);
+
+              vec3 gCol;
+              if (isCthulhu) {
+                // 克苏鲁地面：湿滑反光的黑色玄武岩礁石 (#050d0e) 与深海淤泥水洼 (#0f2422)
+                float reefRidge = ridgeNoise(gp.xz * 0.55);
+                float puddleMask = smoothstep(0.46, 0.24, snowThickness); // 低洼处积聚深海湿滑黑泥水洼
+                vec3 abyssMud    = vec3(0.014, 0.032, 0.035); // #040809 深海黑泥
+                vec3 wetBasalt   = vec3(0.032, 0.078, 0.074); // #081413 湿冷玄武岩礁石
+                vec3 reefCrest   = vec3(0.062, 0.148, 0.138); // #0f2623 礁石凸起斜切棱面
+
+                gCol = mix(abyssMud, wetBasalt, smoothstep(0.18, 0.58, snowThickness));
+                gCol = mix(gCol, reefCrest, moundCrest * (0.55 + 0.45 * reefRidge));
+
+                // 湿滑玄武岩与淤泥水洼的镜面高光反射 (Wet Specular Reflection)
+                float wetRipples = 0.5 + 0.5 * sin(gp.z * 4.5 + gp.x * 3.2 + uTime * 2.0);
+                float wetGloss = (puddleMask * 0.85 + moundCrest * 0.35) * (0.65 + 0.35 * wetRipples);
+                float centerReflect = exp(-abs(dx) * 0.32);
+                gCol += (uEclipseColor * 0.55 + vec3(0.224, 1.0, 0.604) * 0.28) * wetGloss * centerReflect * 0.48;
+
+                // 近处淤泥表面幽绿生物荧光微斑 (#39ff9a)
+                if (tGround < 30.0) {
+                  float bioSpeck = smoothstep(0.85, 0.97, noise(gp.xz * 6.5)) * (1.0 - tGround / 30.0);
+                  gCol += vec3(0.224, 1.0, 0.604) * bioSpeck * 0.45;
+                }
+
+                // 唯一“温暖锚点”：左手打火机与右手烟头在湿滑黑曜石礁石与淤泥水面上形成强烈暖橘色湿润倒影！
+                if (handLightPower > 0.01 && tGround < 25.0) {
+                  float atten = exp(-tGround * 0.15);
+                  float wetBoost = 1.35 + puddleMask * 1.45 + moundCrest * 0.65;
+                  gCol += vec3(1.0, 0.46, 0.13) * handLightPower * atten * wetBoost;
+                }
+
+                // 增强指数级浓雾 (FogExp2)
+                float fogF = clamp(1.0 - exp(-0.00085 * tGround * tGround), 0.0, 0.97);
+                vec3 fogCol = mix(uFogTint, uSkyHorizon, 0.45);
+                sceneCol = mix(gCol, fogCol, fogF);
+              } else {
+                vec3 deepSnowShadow = vec3(0.24, 0.36, 0.52);
+                vec3 midSnowBody    = vec3(0.56, 0.71, 0.87);
+                vec3 brightPowder   = vec3(0.88, 0.95, 1.00);
+
+                gCol = mix(deepSnowShadow, midSnowBody, smoothstep(0.14, 0.56, snowThickness));
+                gCol = mix(gCol, brightPowder, moundCrest);
+
+                float roadsidePillow = smoothstep(0.42, 0.85, shoulderSnow + driftWave * 0.45);
+                gCol = mix(gCol, brightPowder, roadsidePillow * 0.55);
+
+                float sunBounce = clamp(0.65 + driftSlope * 0.45, 0.35, 1.15);
+                gCol *= (vec3(0.50, 0.64, 0.80) + uEclipseColor * sunBounce * 0.36);
+
+                if (tGround < 28.0) {
+                  float sparkle = smoothstep(0.84, 0.97, noise(gp.xz * 7.5)) * (1.0 - tGround / 28.0);
+                  gCol += (vec3(0.75, 0.88, 1.0) + uEclipseColor * 0.4) * sparkle * 0.42;
+                }
+
+                if (handLightPower > 0.01 && tGround < 22.0) {
+                  float atten = exp(-tGround * 0.18);
+                  gCol += vec3(1.0, 0.48, 0.15) * handLightPower * atten * (1.15 + moundCrest * 0.65);
+                }
+
+                float fogF = clamp(1.0 - exp(-0.00042 * tGround * tGround), 0.0, 0.95);
+                vec3 fogCol = mix(uFogTint, uSkyHorizon, 0.48);
+                sceneCol = mix(gCol, fogCol, fogF);
+              }
+            }
+          }
+        }
+
+        col = sceneCol;
+
+        // ── 5. 体积风幕/深渊浓雾与手中暖橘火光空气散射（强烈的冷暖视觉对比）──
+        vec2 windSheetUv = uv * vec2(1.5, 2.0) + vec2(uTime * (isCthulhu ? 0.35 : 0.85), uTime * (isCthulhu ? -0.18 : 0.28));
+        float blizzardMist = fbm(windSheetUv * 2.4);
+        vec3 mistTint = isCthulhu
+          ? (uFogTint + vec3(0.03, 0.09, 0.08))
+          : (uFogTint + vec3(0.24, 0.33, 0.44));
+        col = mix(col, mistTint, blizzardMist * (isCthulhu ? 0.26 : 0.18));
+
+        if (handLightPower > 0.005) {
+          vec2 screenUv = gl_FragCoord.xy / uRes;
+          float dLight = length((screenUv - uEmberLight.xy) * vec2(uRes.x / uRes.y, 1.0));
+          float glow = exp(-dLight * (isCthulhu ? 1.95 : 2.2)) * handLightPower;
+          col += vec3(1.0, 0.45, 0.13) * glow * (isCthulhu ? 0.78 : 0.58);
+        }
+
+        vec2 vPos = gl_FragCoord.xy / uRes - 0.5;
+        float vig = 1.0 - dot(vPos, vPos) * 0.60;
+        col *= clamp(vig, 0.24, 1.0);
+        col = col / (col + vec3(0.78));
+        col = pow(col, vec3(0.92));
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `;
+
+    function compileShader(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        console.error('Shader compile error:', gl.getShaderInfoLog(s));
+        return null;
+      }
+      return s;
+    }
+
+    const vs = compileShader(gl.VERTEX_SHADER, vsSource);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fsSource);
+    if (!vs || !fs) return false;
+
+    glProgram = gl.createProgram();
+    gl.attachShader(glProgram, vs);
+    gl.attachShader(glProgram, fs);
+    gl.linkProgram(glProgram);
+    if (!gl.getProgramParameter(glProgram, gl.LINK_STATUS)) return false;
+
+    gl.useProgram(glProgram);
+
+    const quadBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+      -1, -1,  1, -1, -1,  1,
+      -1,  1,  1, -1,  1,  1
+    ]), gl.STATIC_DRAW);
+
+    const aPos = gl.getAttribLocation(glProgram, 'aPos');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    const uNames = [
+      'uRes', 'uTime', 'uWalkZ', 'uCamLook', 'uCamBobY', 'uCamRoll',
+      'uFovScale', 'uSkyTop', 'uSkyHorizon', 'uEclipseColor',
+      'uAuroraColor', 'uFogTint', 'uThemeId', 'uEmberLight',
+      'uEyeGaze', 'uEyeState'
+    ];
+    uNames.forEach(n => {
+      glUniforms[n] = gl.getUniformLocation(glProgram, n);
+    });
+
+    return true;
+  }
+
+  let hasWebGL = initWebGLWorld();
+
+  function resizeCanvases() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    const isMobileDevice = W < 768 || ('ontouchstart' in window && W < 1024);
+    DPR = isMobileDevice
+      ? Math.min(window.devicePixelRatio || 1, 1.20)
+      : Math.min(window.devicePixelRatio || 1, 1.75);
+
+    const glScale = isMobileDevice ? 0.56 : 0.82;
+    glCanvas.width = Math.round(W * glScale);
+    glCanvas.height = Math.round(H * glScale);
+    if (gl) gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+
+    fgCanvas.width = Math.round(W * DPR);
+    fgCanvas.height = Math.round(H * DPR);
+  }
+  window.addEventListener('resize', resizeCanvases);
+  resizeCanvases();
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 4. 第一人称状态机：点烟 -> 吸烟 -> 吐烟 / 再次点击：再抽烟 -> 吐烟
+  // ══════════════════════════════════════════════════════════════════════════
+  const STATE = {
+    UNLIT_IDLE: 'UNLIT_IDLE',         // 0: 尚未点烟，左手执火机，右手执未燃香烟
+    IGNITING: 'IGNITING',             // 1: 点击后：左手打火机凑近右手烟头引燃 + 第一口深吸
+    INHALING: 'INHALING',             // 2: 吸烟：香烟凑近嘴唇深吸，像素烟头火光炽烈爆燃
+    EXHALING: 'EXHALING',             // 3: 吐烟：右手放下香烟，浓密烟雾从口中喷涌入暴风雪
+    LIT_IDLE: 'LIT_IDLE',             // 4: 已点燃待命：烟头微燃飘出像素青烟，随时点击再抽一口
+    FLICKING_BUTT: 'FLICKING_BUTT'    // 5: 拇指扣弹烟蒂飞入风雪雪地 -> 右手伸入大衣兜摸出新烟
+  };
+
+  const player = {
+    state: STATE.UNLIT_IDLE,
+    stateTimer: 0,
+    isLit: false,
+    hasCigaretteInHand: true,
+    windExtinguished: false,
+    burnProgress: 0.0,
+    ashLength: 0.0,           // 烟头前端积聚的灰白色像素烟灰长度 (0.0 ~ 1.0)
+    ashTapTimer: 0.0,         // 食指轻弹烟灰动作计时器 (>0 时执行食指抬起再向下轻扣动作)
+    ashTapDislodged: false,
+    pocketDip: 0.0,           // 右手沉入大衣兜摸新烟的下沉位移 (0.0 ~ 1.0)
+    buttFlicked: false,
+    pocketReached: false,
+    flickAutoLight: false,
+    cigCount: 1,
+    emberHeat: 0.0,
+    keepLighterLit: false,    // 点燃香烟后即合上火机盖；仅在点烟/重新点烟时开盖点火
+    lighterLidState: 0,       // 0: 闭盖 (leftClosed), 1: 半开过渡 (leftHalf), 2: 全开 (leftOpen), 3: 拇指下压搓轮 (leftStrike)
+    lidOpenPlayed: false,
+    flintStruck: false,
+    lidClosePlayed: false,
+    lighterFlame: 0.0,
+    fidgetActive: false,      // 左手是否正在把玩 Zippo 打火机 (开盖燃火或合盖动作中)
+    fidgetLitTarget: false,   // false: 火机关闭状态, true: 按下 F 后开盖打火并保持持续燃烧把玩
+    fidgetPhase: 'CLOSED',    // 'CLOSED' | 'OPENING' | 'LIT_HOLD' | 'CLOSING'
+    fidgetTimer: 0.0,
+    fidgetStepFlags: 0,
+    fidgetRaise: 0.0,
+    fidgetOffsetX: 0.0,
+    fidgetOffsetY: 0.0,
+    fidgetRot: 0.0,
+    rightHandRaise: 0.0,
+    rightHandVel: 0.0,
+    thumbRetract: 0.0,        // 大拇指收缩度 (0: 贴近烟嘴待命, 1: 向掌心内收让出烟嘴)
+    thumbRetractVel: 0.0,
+    fingerPinch: 0.0,         // 食指与中指夹紧递烟动作 (0: 自然放松, 1: 食指中指发力夹紧递出)
+    fingerPinchVel: 0.0,
+    cigRotate: 0.0,           // 香烟在食指中指间的旋转度 (0: 待命斜角, 1: 旋转使烟嘴对准嘴唇)
+    cigRotateVel: 0.0,
+    inhaleStartedSound: false,
+    leftHandBring: 0.0,
+    leftHandVel: 0.0,
+    wristLagRight: 0.0,
+    wristLagLeft: 0.0,
+    strikeRecoil: 0.0,
+    headPitchOffset: 0.0,
+    coldCalmTimer: 0.0,
+    walkDist: 0.0,
+    walkPhase: 0.0,
+    lastStepHalf: -1,
+    camBobX: 0,
+    camBobY: 0,
+    camRoll: 0,
+    lookX: 0,
+    lookY: 0,
+    targetLookX: 0,
+    targetLookY: 0,
+    fovScale: 1.0,
+    frostLevel: 0.30,
+    sanity: 0.86,             // 克苏鲁模式下的调查员理智值 SAN (0.0 ~ 1.0)，打火/抽烟可稳固理智
+    pointerDown: false,
+    holdInhaleTime: 0,
+    crackleCooldown: 0,
+    flickButt: null
+  };
+
+  const vistaNameLabel = document.getElementById('vistaNameLabel');
+  const tempReadout = document.getElementById('tempReadout');
+  const windReadout = document.getElementById('windReadout');
+  const distReadout = document.getElementById('distReadout');
+  const cigCountReadout = document.getElementById('cigCountReadout');
+  const cigTobaccoBar = document.getElementById('cigTobaccoBar');
+  const stateTagText = document.getElementById('stateTagText');
+  const promptMainText = document.getElementById('promptMainText');
+
+  function updatePromptUI() {
+    const remainPct = Math.max(0, Math.round((1 - player.burnProgress) * 76));
+    cigTobaccoBar.style.width = `${remainPct}%`;
+
+    if (player.state === STATE.FLICKING_BUTT) {
+      if (player.stateTimer < 0.42) {
+        stateTagText.textContent = '拇指扣弹烟蒂入雪…';
+        promptMainText.textContent = '大拇指一扣将带火星的烟蒂弹入风雪深处…';
+      } else {
+        stateTagText.textContent = '从大衣兜摸出新烟…';
+        promptMainText.textContent = '烟蒂在雪地滋啦熄灭，右手从防寒大衣兜里摸出一支新烟…';
+      }
+      return;
+    }
+
+    if (player.ashTapTimer > 0.02) {
+      stateTagText.textContent = '食指轻扣 · 弹落烟灰';
+      promptMainText.textContent = '食指轻弹烟身，灰白烟灰与暗红火星随狂风飘散…';
+      return;
+    }
+
+    const btnLighterEl = document.getElementById('btnLighter');
+    if (btnLighterEl) {
+      btnLighterEl.textContent = player.fidgetLitTarget ? '🔥 关闭火机 [F]' : '🔥 把玩火机 [F]';
+    }
+
+    if (player.fidgetActive && player.state !== STATE.IGNITING && player.state !== STATE.INHALING) {
+      if (player.fidgetLitTarget) {
+        stateTagText.textContent = '左手把玩火机 · 防风火苗持续燃烧中';
+        promptMainText.textContent = '左手已开盖打火把玩中（再按一次 F 键甩腕合盖熄灭 · 左键可照常抽烟）';
+      } else {
+        stateTagText.textContent = '左手把玩火机 · 甩腕合盖熄灭';
+        promptMainText.textContent = '左手甩腕合上打火机盖（按 F 键可再次开盖打火把玩）';
+      }
+      return;
+    }
+
+    if (player.state === STATE.UNLIT_IDLE) {
+      if (player.windExtinguished) {
+        stateTagText.textContent = '风雪吹灭了烟头 · 火机已合盖';
+        promptMainText.textContent = '点击屏幕 · 重新打开打火机盖 → 拢手护火点烟 → 关盖深吸';
+      } else {
+        stateTagText.textContent = '未点燃 · 火机已合盖';
+        promptMainText.textContent = '点击屏幕 · 左手打开打火机盖 → 拢手护火点烟 → 关盖深吸 → 吐烟';
+      }
+    } else if (player.state === STATE.IGNITING) {
+      if (player.stateTimer < 0.24) {
+        stateTagText.textContent = '弹开黄铜火机盖…';
+      } else if (player.stateTimer < 1.42) {
+        stateTagText.textContent = '迎风拢手护火引燃香烟…';
+      } else {
+        stateTagText.textContent = '已点燃 · 合上打火机盖';
+      }
+      promptMainText.textContent = '左手开盖拢火防风 → 擦轮打火引燃烟头 → 合上火机盖并深吸…';
+    } else if (player.state === STATE.INHALING) {
+      if (player.stateTimer < 0.44) {
+        stateTagText.textContent = '拇指内收 · 食指中指夹烟旋转递近嘴唇…';
+        promptMainText.textContent = '大拇指收缩让出烟嘴 → 食指与中指夹着香烟旋转靠近 → 准备深吸…';
+      } else {
+        stateTagText.textContent = `深吸燃烬 (${Math.max(1, Math.round((1 - player.burnProgress) * 100))}%) · 火机已关盖`;
+        promptMainText.textContent = '烟嘴已贴近嘴唇深吸中（长按可继续深吸，松开或等待即吐烟）';
+      }
+    } else if (player.state === STATE.EXHALING) {
+      stateTagText.textContent = '呼出浓烟与白气…';
+      promptMainText.textContent = '浓烟随暴风雪消散（右键或按 E 食指弹烟灰，再次左键继续抽烟）';
+    } else if (player.state === STATE.LIT_IDLE) {
+      if (player.burnProgress >= 0.94) {
+        stateTagText.textContent = '已燃至烟蒂 · 待弹飞换烟';
+        promptMainText.textContent = '点击屏幕或按 R · 拇指扣弹烟蒂入雪并从兜里掏出新烟';
+      } else if (player.ashLength >= 0.55) {
+        stateTagText.textContent = `烟灰已积聚 · 剩余 ${Math.round((1 - player.burnProgress) * 100)}%`;
+        promptMainText.textContent = '按鼠标右键或 E 键 · 食指轻弹烟灰（或左键继续再抽一口）';
+      } else {
+        stateTagText.textContent = `静燃中 · 剩余 ${Math.round((1 - player.burnProgress) * 100)}%`;
+        promptMainText.textContent = '再次点击屏幕 · 再抽一口 → 吐烟（右键/E 弹烟灰 · R 弹烟蒂换烟）';
+      }
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 5. 粒子系统：三维暴风雪、像素燧石火星、像素飞散烟灰、像素青烟与翻滚吐烟云团
+  // ══════════════════════════════════════════════════════════════════════════
+  const SNOW_COUNT = 460;
+  const snowflakes = [];
+  for (let i = 0; i < SNOW_COUNT; i++) {
+    snowflakes.push({
+      x: (Math.random() - 0.5) * 2.4,
+      y: (Math.random() - 0.5) * 1.8,
+      z: Math.random() * 1.0 + 0.04,
+      sz: 1.2 + Math.random() * 2.8,
+      vy: 0.25 + Math.random() * 0.45,
+      vx: -0.45 - Math.random() * 0.65
+    });
+  }
+
+  const lensDrops = [];
+  for (let i = 0; i < 16; i++) {
+    lensDrops.push({
+      x: Math.random(),
+      y: Math.random(),
+      r: 3 + Math.random() * 8,
+      alpha: Math.random() * 0.32
+    });
+  }
+
+  const sparks = [];
+  function spawnFlintSparks(originX, originY, count, isEmberSpark = false) {
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * 0.55 + (Math.random() - 0.5) * (isEmberSpark ? 2.4 : 1.7);
+      const spd = (isEmberSpark ? 45 : 130) + Math.random() * (isEmberSpark ? 150 : 290);
+      sparks.push({
+        x: originX + (Math.random() - 0.5) * 8,
+        y: originY + (Math.random() - 0.5) * 8,
+        vx: Math.cos(ang) * spd - (isEmberSpark ? 50 : 25),
+        vy: Math.sin(ang) * spd,
+        life: 1.0,
+        decay: (isEmberSpark ? 1.7 : 2.2) + Math.random() * 1.6,
+        size: (isEmberSpark ? 2.5 : 3.0) + Math.floor(Math.random() * 3),
+        isEmber: isEmberSpark
+      });
+    }
+  }
+
+  const ashFlakes = [];
+  function spawnAshFlakes(originX, originY, count = 5) {
+    for (let i = 0; i < count; i++) {
+      ashFlakes.push({
+        x: originX + (Math.random() - 0.5) * 10,
+        y: originY + (Math.random() - 0.5) * 10,
+        vx: -85 - Math.random() * 135,
+        vy: -25 + Math.random() * 75,
+        size: 3 + Math.floor(Math.random() * 3),
+        life: 1.0,
+        glow: Math.random() > 0.3
+      });
+    }
+  }
+
+  const smokeParticles = [];
+
+  function spawnSidestreamSmoke(tipX, tipY, windGust) {
+    smokeParticles.push({
+      type: 'sidestream',
+      x: tipX + (Math.random() - 0.5) * 6,
+      y: tipY - 4,
+      vx: -28 - windGust * 52 + (Math.random() - 0.5) * 18,
+      vy: -68 - Math.random() * 34,
+      r: 5 + Math.random() * 5,
+      vr: 22 + Math.random() * 18,
+      alpha: 0.28 + Math.random() * 0.12,
+      life: 1.0,
+      decay: 0.55 + Math.random() * 0.22,
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 2.5,
+      seed: Math.random() * 100
+    });
+  }
+
+  function spawnExhaleSmokeCloud(mouthX, mouthY, windGust, intensity = 1.0, dt = 0.016) {
+    // 纯像素大方格吐烟效果：尺寸放大一倍，按 dt 时间步长稳定生成阶梯状大方块像素烟流，浅淡通透不遮挡视线
+    const rate = W < 768 ? 42 : 58;
+    const count = Math.max(2, Math.min(12, Math.round(dt * rate)));
+    for (let i = 0; i < count; i++) {
+      const frac = i / count;
+      const streamSpread = (Math.random() - 0.5) * 0.48;
+      const fanAngle = -Math.PI * 0.52 + streamSpread;
+      const speed = 210 + Math.random() * 135;
+      const vx = Math.cos(fanAngle) * speed - windGust * 35;
+      const vy = Math.sin(fanAngle) * speed;
+      // 沿呼气轨迹分布初始高度，使方块烟雾束连贯饱满
+      const leadTime = frac * Math.min(0.18, dt * 1.6);
+      smokeParticles.push({
+        type: 'exhale',
+        x: mouthX + (Math.random() - 0.5) * 34 + vx * leadTime,
+        y: mouthY + (Math.random() - 0.5) * 14 + vy * leadTime,
+        vx,
+        vy,
+        r: (22 + Math.random() * 18) * (0.95 + intensity * 0.22),
+        vr: 28 + Math.random() * 22,
+        alpha: (0.24 + Math.random() * 0.08) * Math.min(1.15, intensity),
+        life: 1.0,
+        decay: 0.46 + Math.random() * 0.14,
+        rot: Math.floor(Math.random() * 4),
+        vRot: 0,
+        seed: Math.random() * 100
+      });
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 6. 核心交互逻辑：点击屏幕开盖点烟 -> 关盖吸烟 -> 吐烟 / 再次点击再抽烟 -> 吐烟
+  // ══════════════════════════════════════════════════════════════════════════
+  function startIgnitionSequence() {
+    player.state = STATE.IGNITING;
+    player.stateTimer = 0;
+    player.hasCigaretteInHand = true;
+    player.pocketDip = 0.0;
+    player.fidgetActive = false;
+    player.fidgetLitTarget = false;
+    player.fidgetPhase = 'CLOSED';
+    player.fidgetRaise = 0.0;
+    player.fidgetOffsetX = 0.0;
+    player.fidgetOffsetY = 0.0;
+    player.fidgetRot = 0.0;
+    player.lighterLidState = 0;
+    player.lidOpenPlayed = false;
+    player.flintStruck = false;
+    player.lidClosePlayed = false;
+    player.lighterFlame = 0.0;
+    player.windExtinguished = false;
+    updatePromptUI();
+  }
+
+  function triggerPrimarySmokeAction() {
+    Sfx.init();
+    if (player.state === STATE.FLICKING_BUTT) return;
+
+    if (player.isLit && player.burnProgress >= 0.94) {
+      flickAndReplaceCigarette(true);
+      return;
+    }
+
+    if (!player.isLit || player.state === STATE.UNLIT_IDLE) {
+      startIgnitionSequence();
+      return;
+    }
+
+    if (player.state === STATE.LIT_IDLE || (player.state === STATE.EXHALING && player.stateTimer > 0.30)) {
+      player.state = STATE.INHALING;
+      player.stateTimer = 0;
+      player.holdInhaleTime = 0;
+      player.inhaleStartedSound = false;
+      if (!player.fidgetActive) {
+        player.lighterLidState = 0;
+        player.lighterFlame = 0.0;
+      }
+      updatePromptUI();
+    }
+  }
+
+  function triggerTapAsh() {
+    Sfx.init();
+    if (!player.hasCigaretteInHand || player.state === STATE.FLICKING_BUTT) return;
+    player.ashTapTimer = 0.36;
+    player.ashTapDislodged = false;
+    updatePromptUI();
+  }
+
+  function flickAndReplaceCigarette(autoLightAfter = false) {
+    Sfx.init();
+    if (player.state === STATE.FLICKING_BUTT) return;
+    player.state = STATE.FLICKING_BUTT;
+    player.stateTimer = 0;
+    player.buttFlicked = false;
+    player.pocketReached = false;
+    player.flickAutoLight = autoLightAfter;
+    if (!player.fidgetActive) {
+      player.lighterLidState = 0;
+      player.lighterFlame = 0.0;
+    }
+    updatePromptUI();
+  }
+
+  function triggerLighterFidget() {
+    Sfx.init();
+    // 若左手正在为右手点烟，不打断正式点烟流程
+    if (player.state === STATE.IGNITING) return;
+
+    // 按一次 F 开盖点燃打火机持续把玩；再按一次 F 甩腕合盖关闭打火机
+    player.fidgetLitTarget = !player.fidgetLitTarget;
+    player.fidgetActive = true;
+    player.fidgetPhase = player.fidgetLitTarget ? 'OPENING' : 'CLOSING';
+    player.fidgetTimer = 0.0;
+    player.fidgetStepFlags = 0;
+    updatePromptUI();
+  }
+
+  const stageEl = document.getElementById('stage');
+  stageEl.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
+  stageEl.addEventListener('pointerdown', (e) => {
+    if (e.button === 2) {
+      e.preventDefault();
+      triggerTapAsh();
+      return;
+    }
+    if (e.button === 1) {
+      e.preventDefault();
+      triggerLighterFidget();
+      return;
+    }
+    if (e.button !== undefined && e.button !== 0) return;
+    // 当香烟已点燃时，若玩家直接点击画面左下方的左手/打火机区域，则触发左手把玩打火机动作！
+    if (player.isLit && e.clientX < W * 0.43 && e.clientY > H * 0.50) {
+      triggerLighterFidget();
+      return;
+    }
+    player.pointerDown = true;
+    triggerPrimarySmokeAction();
+  });
+
+  window.addEventListener('pointerup', () => {
+    player.pointerDown = false;
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    const nx = (e.clientX / W - 0.5) * 2;
+    const ny = (e.clientY / H - 0.5) * 2;
+    player.targetLookX = nx * 0.38;
+    player.targetLookY = -ny * 0.28;
+  });
+
+  const keys = {};
+  window.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') {
+      if (e.code === 'Escape') closeTreeHoleModal();
+      return;
+    }
+    if (treeHoleModalOpen) {
+      if (e.code === 'Escape' || e.code === 'KeyG') closeTreeHoleModal();
+      return;
+    }
+
+    keys[e.code] = true;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      player.pointerDown = true;
+      triggerPrimarySmokeAction();
+    } else if (e.code === 'KeyG') {
+      openTreeHoleModal();
+    } else if (e.code === 'KeyE') {
+      triggerTapAsh();
+    } else if (e.code === 'KeyF') {
+      triggerLighterFidget();
+    } else if (e.code === 'KeyV') {
+      cycleVista();
+    } else if (e.code === 'KeyR') {
+      flickAndReplaceCigarette(false);
+    } else if (e.code === 'KeyM') {
+      toggleMute();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (e.code === 'Space') player.pointerDown = false;
+  });
+
+  function applyVistaUITheme() {
+    const v = VISTAS[currentVistaIdx];
+    const isCthulhu = Boolean(v && v.isCthulhu);
+    vistaNameLabel.textContent = v.name;
+    document.body.classList.toggle('cthulhu-mode', isCthulhu);
+
+    const l1 = document.getElementById('labelStat1');
+    const l2 = document.getElementById('labelStat2');
+    const l3 = document.getElementById('labelStat3');
+    const l4 = document.getElementById('labelStat4');
+    const btnTH = document.getElementById('btnTreeHole');
+    const toastPref = document.getElementById('toastHeaderPrefix');
+    const toastSparkLbl = document.getElementById('toastSparkLabel');
+    const btnToastNextEl = document.getElementById('btnToastNext');
+    const thTitleEl = document.getElementById('thModalTitle');
+    const thSubEl = document.getElementById('thModalSub');
+
+    if (l1) l1.textContent = isCthulhu ? '理智值 (SAN)' : '环境温度';
+    if (l2) l2.textContent = isCthulhu ? '深渊低语风速' : '暴风雪风速';
+    if (l3) l3.textContent = isCthulhu ? '深入里程' : '独行里程';
+    if (l4) l4.textContent = isCthulhu ? '已燃镇定香烟' : '已燃香烟';
+    if (btnTH) btnTH.textContent = isCthulhu ? '📜 调查员遗言 [G]' : '💬 风雪树洞 [G]';
+    if (toastPref) toastPref.textContent = isCthulhu ? '👁️ 调查员遗言' : '🔥 雪地拾遗';
+    if (toastSparkLbl) toastSparkLbl.textContent = isCthulhu ? '🕯️ 稳固理智' : '🔥 借火共鸣';
+    if (btnToastNextEl) btnToastNextEl.textContent = isCthulhu ? '⏭ 下一份遗言' : '⏭ 下一处余烬';
+    if (thTitleEl) thTitleEl.textContent = isCthulhu ? '📜 拉莱耶调查员遗言 // 深渊残页手记' : '🔥 极夜风雪树洞 // 旅人雪地余烬录';
+    if (thSubEl) thSubEl.textContent = isCthulhu
+      ? '每一枚坠入黑色玄武岩礁石的烟蒂，都封存着一位直面旧日深渊的调查员残存的理智与遗言'
+      : '每一枚弹入暴风雪的烟蒂，都藏着一位深夜独行者留给风雪的话';
+    if (treeHoleModalOpen) renderTreeHoleList();
+  }
+
+  function cycleVista() {
+    currentVistaIdx = (currentVistaIdx + 1) % VISTAS.length;
+    applyVistaUITheme();
+    if (VISTAS[currentVistaIdx].themeId === 3 && typeof triggerSkyEyeBlink === 'function') {
+      triggerSkyEyeBlink(false);
+      skyEye.isStaringAtPlayer = true;
+      skyEye.gazeTimer = 3.2;
+    }
+  }
+
+  function toggleMute() {
+    Sfx.init();
+    Sfx.muted = !Sfx.muted;
+    document.getElementById('btnAudio').textContent = Sfx.muted ? '🔇 音效: 关 [M]' : '🔊 音效: 开 [M]';
+  }
+
+  document.getElementById('btnVista').addEventListener('click', (e) => {
+    e.stopPropagation();
+    cycleVista();
+  });
+
+  document.getElementById('btnTapAsh').addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerTapAsh();
+  });
+
+  document.getElementById('btnLighter').addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerLighterFidget();
+  });
+
+  document.getElementById('btnNewCig').addEventListener('click', (e) => {
+    e.stopPropagation();
+    flickAndReplaceCigarette(false);
+  });
+
+  document.getElementById('btnAudio').addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleMute();
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 6B. 风雪树洞 · 多人雪地烟蒂留言、沿途偶遇拾遗与借火共鸣系统
+  // ══════════════════════════════════════════════════════════════════════════
+  let snowNotes = [
+    {
+      id: 'sn-1',
+      nickname: '极夜独行客·#409A',
+      tag: '戒烟打卡',
+      message: '戒烟第 18 天，现实里忍住了没碰，深夜睡不着来这暴风雪里替自己点一根。',
+      dist: 15.0,
+      cigCount: 3,
+      sparks: 45,
+      time: '01:18'
+    },
+    {
+      id: 'sn-2',
+      nickname: '霜月守夜人·#7C21',
+      tag: '深夜失眠',
+      message: '凌晨两点刚下班，车停在楼下没急着上楼。听着这里的风雪声和火机叮的一声，心突然静下来了。',
+      dist: 34.0,
+      cigCount: 2,
+      sparks: 68,
+      time: '02:06'
+    },
+    {
+      id: 'sn-3',
+      nickname: '荒原拾星人·#19E4',
+      tag: '借个火',
+      message: '如果有人在风雪里捡到这枚烟蒂，祝你今晚做个好梦，明天醒来所有的难关都会过去。',
+      dist: 56.0,
+      cigCount: 5,
+      sparks: 95,
+      time: '23:45'
+    },
+    {
+      id: 'sn-4',
+      nickname: '北境渡魂客·#8B3F',
+      tag: '独行心事',
+      message: '零下 39 度的暴风雪太大了，还好左手的 Zippo 一直亮着。致所有还在熬夜赶路的人。',
+      dist: 82.0,
+      cigCount: 1,
+      sparks: 54,
+      time: '00:32'
+    },
+    {
+      id: 'sn-5',
+      nickname: '凛冬旅梦人·#E209',
+      tag: '独行心事',
+      message: '有些话朋友圈不能发，酒桌上也没人听，就随着这根烟蒂一起丢在这片没人认识我的雪地里吧。',
+      dist: 112.0,
+      cigCount: 4,
+      sparks: 81,
+      time: '03:12'
+    },
+    {
+      id: 'sn-6',
+      nickname: '星渊聆听者·#5A12',
+      tag: '深夜失眠',
+      message: '以前总觉得孤独很可怕，后来发现，能安安静静自己抽完一根烟的时间，才是真正属于自己的。',
+      dist: 145.0,
+      cigCount: 2,
+      sparks: 65,
+      time: '01:50'
+    },
+    {
+      id: 'sn-7',
+      nickname: '永夜寻路人·#C94D',
+      tag: '借个火',
+      message: '走到了 180 米，雪停之前我不打算回头。陌生人，借个火，继续往前走吧。',
+      dist: 180.0,
+      cigCount: 6,
+      sparks: 78,
+      time: '02:41'
+    },
+    {
+      id: 'sn-8',
+      nickname: '苍穹漫游者·#3F78',
+      tag: '戒烟打卡',
+      message: '南方今天 26 度，我却在这零下三十八度的极夜雪岭里吹了半个小时的风。',
+      dist: 220.0,
+      cigCount: 3,
+      sparks: 50,
+      time: '22:58'
+    }
+  ];
+  let currentToastIdx = 0;
+  let lastAutoNoteStep = 0;
+  let treeHoleModalOpen = false;
+  let selectedNoteTag = '戒烟打卡';
+  const sparkedSet = new Set();
+
+  const snowNoteToastEl = document.getElementById('snowNoteToast');
+  const toastDistTextEl = document.getElementById('toastDistText');
+  const toastTagTextEl = document.getElementById('toastTagText');
+  const toastMetaTextEl = document.getElementById('toastMetaText');
+  const toastMsgTextEl = document.getElementById('toastMsgText');
+  const toastSparkCountEl = document.getElementById('toastSparkCount');
+  const treeHoleModalEl = document.getElementById('treeHoleModal');
+  const nickInputEl = document.getElementById('nickInput');
+  const noteInputEl = document.getElementById('noteInput');
+  const thCurrentLocHintEl = document.getElementById('thCurrentLocHint');
+  const thTotalNotesCountEl = document.getElementById('thTotalNotesCount');
+  const noteListContainerEl = document.getElementById('noteListContainer');
+
+  function renderToastNote(idx) {
+    if (!snowNotes || snowNotes.length === 0) return;
+    currentToastIdx = ((idx % snowNotes.length) + snowNotes.length) % snowNotes.length;
+    const n = snowNotes[currentToastIdx];
+    toastDistTextEl.textContent = `${Number(n.dist || 15).toFixed(1)}m 处`;
+    toastTagTextEl.textContent = `#${n.tag || '独行心事'}`;
+    toastMetaTextEl.textContent = `${n.nickname || '极夜独行客'} · 已燃第 ${n.cigCount || 1} 支 · ${n.time || '深夜'}`;
+    toastMsgTextEl.textContent = `“${n.message}”`;
+    toastSparkCountEl.textContent = n.sparks || 1;
+    snowNoteToastEl.classList.remove('toast-hidden');
+  }
+
+  function renderTreeHoleList() {
+    thTotalNotesCountEl.textContent = snowNotes.length;
+    noteListContainerEl.innerHTML = '';
+    snowNotes.forEach((n, idx) => {
+      const item = document.createElement('div');
+      item.className = 'th-item';
+
+      const top = document.createElement('div');
+      top.className = 'th-item-top';
+      top.innerHTML = `<span><b style="color:#ffd3a8;">${n.nickname}</b> · <span class="toast-badge">#${n.tag || '独行心事'}</span></span><span>📍 ${Number(n.dist || 12).toFixed(1)}m 处 · ${n.time || ''}</span>`;
+
+      const msg = document.createElement('div');
+      msg.className = 'th-item-msg';
+      msg.textContent = `“${n.message}”`;
+
+      const foot = document.createElement('div');
+      foot.className = 'th-item-foot';
+      const leftMeta = document.createElement('span');
+      leftMeta.textContent = `抽至第 ${n.cigCount || 1} 支烟时留下的余烬`;
+
+      const isCthulhu = Boolean(VISTAS[currentVistaIdx] && VISTAS[currentVistaIdx].isCthulhu);
+      const sparkBtn = document.createElement('button');
+      sparkBtn.className = 'toast-btn toast-btn-spark';
+      sparkBtn.innerHTML = `${isCthulhu ? '🕯️ 稳固理智' : '🔥 借火共鸣'} (<span>${n.sparks || 1}</span>)`;
+      sparkBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sparkNoteById(n.id, idx);
+      });
+
+      foot.appendChild(leftMeta);
+      foot.appendChild(sparkBtn);
+      item.appendChild(top);
+      item.appendChild(msg);
+      item.appendChild(foot);
+      noteListContainerEl.appendChild(item);
+    });
+  }
+
+  const isStaticHost =
+    window.location.protocol === 'file:' ||
+    /\.github\.io$/i.test(window.location.hostname);
+  const LOCAL_NOTES_KEY = 'blizzard_ember_notes_v1';
+  const LOCAL_CODENAME_KEY = 'blizzard_ember_codename_v1';
+
+  function getOrCreateLocalCodename() {
+    try {
+      const saved = localStorage.getItem(LOCAL_CODENAME_KEY);
+      if (saved) return saved;
+      const prefixes = ['霜月', '极夜', '虚空', '星渊', '苍穹', '迷雾', '永夜', '荒原', '凛冬', '北境'];
+      const roles = ['观测者', '拾星人', '漫游者', '守夜人', '聆听者', '寻路人', '独行客', '旅梦人'];
+      const p = prefixes[Math.floor(Math.random() * prefixes.length)];
+      const r = roles[Math.floor(Math.random() * roles.length)];
+      const hex = Math.floor(0x1000 + Math.random() * 0xefff).toString(16).toUpperCase();
+      const codename = `${p}${r}·#${hex}`;
+      localStorage.setItem(LOCAL_CODENAME_KEY, codename);
+      return codename;
+    } catch (e) {
+      return '极夜独行客·#409A';
+    }
+  }
+
+  function loadLocalSnowNotes() {
+    try {
+      const raw = localStorage.getItem(LOCAL_NOTES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          snowNotes = parsed;
+        }
+      }
+    } catch (e) {}
+  }
+
+  function saveLocalSnowNotes() {
+    try {
+      localStorage.setItem(LOCAL_NOTES_KEY, JSON.stringify(snowNotes.slice(0, 120)));
+    } catch (e) {}
+  }
+
+  async function fetchSnowNotes() {
+    loadLocalSnowNotes();
+    if (!nickInputEl.value) {
+      nickInputEl.value = getOrCreateLocalCodename();
+    }
+    if (isStaticHost) {
+      renderToastNote(0);
+      renderTreeHoleList();
+      return;
+    }
+    try {
+      const res = await fetch('./api/snownotes');
+      const data = await res.json();
+      if (data && data.ok && Array.isArray(data.notes) && data.notes.length > 0) {
+        snowNotes = data.notes;
+        saveLocalSnowNotes();
+        if (data.myCodename && !nickInputEl.value) {
+          nickInputEl.value = data.myCodename;
+        }
+        renderToastNote(0);
+        renderTreeHoleList();
+      }
+    } catch (err) {
+      renderToastNote(0);
+      renderTreeHoleList();
+    }
+  }
+
+  async function sparkNoteById(noteId, idxInList = null) {
+    Sfx.init();
+    Sfx.playFlintStrike();
+    spawnFlintSparks(W * 0.22, H * 0.22, 18, false);
+
+    const target = snowNotes.find(n => n.id === noteId);
+    player.sanity = Math.min(1.0, (player.sanity || 0.85) + 0.12);
+    if (target && !sparkedSet.has(noteId)) {
+      sparkedSet.add(noteId);
+      target.sparks = (target.sparks || 1) + 1;
+      saveLocalSnowNotes();
+      renderToastNote(currentToastIdx);
+      if (treeHoleModalOpen) renderTreeHoleList();
+      if (!isStaticHost) {
+        try {
+          await fetch(`./api/snownotes/${encodeURIComponent(noteId)}/spark`, { method: 'POST' });
+        } catch (e) {}
+      }
+    } else if (target) {
+      renderToastNote(currentToastIdx);
+    }
+  }
+
+  function openTreeHoleModal() {
+    Sfx.init();
+    treeHoleModalOpen = true;
+    player.pointerDown = false;
+    const curMeters = (player.walkDist * 0.85).toFixed(1);
+    thCurrentLocHintEl.textContent = `📍 将随烟蒂埋入雪原坐标：距起点 ${curMeters} m 处`;
+    renderTreeHoleList();
+    treeHoleModalEl.classList.add('modal-open');
+  }
+
+  function closeTreeHoleModal() {
+    treeHoleModalOpen = false;
+    treeHoleModalEl.classList.remove('modal-open');
+  }
+
+  async function submitNewSnowNote() {
+    const msg = (noteInputEl.value || '').trim();
+    if (!msg) {
+      noteInputEl.focus();
+      return;
+    }
+    const nickname = (nickInputEl.value || '').trim() || getOrCreateLocalCodename();
+    const curMeters = Number((player.walkDist * 0.85).toFixed(1)) || 12.0;
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const localNote = {
+      id: 'sn-local-' + Date.now(),
+      nickname,
+      tag: selectedNoteTag,
+      message: msg,
+      dist: curMeters,
+      cigCount: player.cigCount,
+      sparks: 1,
+      time: timeStr
+    };
+
+    if (isStaticHost) {
+      snowNotes.unshift(localNote);
+      saveLocalSnowNotes();
+    } else {
+      try {
+        const res = await fetch('./api/snownotes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nickname,
+            tag: selectedNoteTag,
+            message: msg,
+            dist: curMeters,
+            cigCount: player.cigCount
+          })
+        });
+        const data = await res.json();
+        if (data && data.ok && data.note) {
+          snowNotes.unshift(data.note);
+        } else {
+          snowNotes.unshift(localNote);
+        }
+        saveLocalSnowNotes();
+      } catch (e) {
+        snowNotes.unshift(localNote);
+        saveLocalSnowNotes();
+      }
+    }
+
+    noteInputEl.value = '';
+    closeTreeHoleModal();
+    renderToastNote(0);
+    // 提交留言的同时触发右手拇指将烟蒂弹入前方雪地！
+    flickAndReplaceCigarette(false);
+  }
+
+  document.getElementById('btnTreeHole').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (treeHoleModalOpen) closeTreeHoleModal();
+    else openTreeHoleModal();
+  });
+
+  document.getElementById('btnCloseTreeHole').addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeTreeHoleModal();
+  });
+
+  treeHoleModalEl.addEventListener('click', (e) => {
+    if (e.target === treeHoleModalEl) closeTreeHoleModal();
+  });
+
+  document.getElementById('treeHoleDialog').addEventListener('click', (e) => {
+    e.stopPropagation();
+  });
+
+  document.querySelectorAll('.th-tag-pill').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.querySelectorAll('.th-tag-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedNoteTag = btn.getAttribute('data-tag') || '独行心事';
+    });
+  });
+
+  document.getElementById('btnSubmitNote').addEventListener('click', (e) => {
+    e.stopPropagation();
+    submitNewSnowNote();
+  });
+
+  document.getElementById('btnToastClose').addEventListener('click', (e) => {
+    e.stopPropagation();
+    snowNoteToastEl.classList.add('toast-hidden');
+  });
+
+  document.getElementById('btnToastSpark').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const cur = snowNotes[currentToastIdx];
+    if (cur) sparkNoteById(cur.id);
+  });
+
+  document.getElementById('btnToastNext').addEventListener('click', (e) => {
+    e.stopPropagation();
+    Sfx.init();
+    renderToastNote(currentToastIdx + 1);
+  });
+
+  document.getElementById('btnToastWrite').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openTreeHoleModal();
+  });
+
+  snowNoteToastEl.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+  });
+
+  fetchSnowNotes();
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 7. 状态机与物理步态每帧更新
+  // ══════════════════════════════════════════════════════════════════════════
+  let lastTime = performance.now();
+  let elapsed = 0;
+  let lastWickPos = { x: W * 0.4, y: H * 0.65 };
+  let lastEmberPos = { x: W * 0.6, y: H * 0.62 };
+
+  function lerp(a, b, t) {
+    return a + (b - a) * Math.min(1, Math.max(0, t));
+  }
+
+  function springStep(current, target, vel, stiffness, damping, dt) {
+    const force = (target - current) * stiffness;
+    vel = (vel + force * dt) * Math.exp(-damping * dt);
+    current += vel * dt;
+    return { val: current, vel };
+  }
+
+  function updateSimulation(dt) {
+    elapsed += dt;
+
+    const gustFactor = 0.55 + 0.32 * Math.sin(elapsed * 0.65) + 0.13 * Math.cos(elapsed * 1.9);
+    const windSpeed = (22.4 + gustFactor * 11.8).toFixed(1);
+    const tempVal = (-36.8 - gustFactor * 3.4 + player.emberHeat * 1.2).toFixed(1);
+    const isCthulhu = Boolean(VISTAS[currentVistaIdx] && VISTAS[currentVistaIdx].isCthulhu);
+
+    if (isCthulhu) {
+      const hasWarmFire = player.lighterFlame > 0.25 ||
+                          player.state === STATE.IGNITING ||
+                          player.state === STATE.INHALING ||
+                          player.state === STATE.EXHALING;
+      if (hasWarmFire) {
+        // 点燃 Zippo 打火机或深吸香烟时，暖火光与烟雾快速稳固理智 (SAN)
+        player.sanity = Math.min(1.0, player.sanity + dt * 0.15);
+      } else {
+        const eyeStareDrain = (VISTAS[currentVistaIdx].themeId === 3 && skyEye.isStaringAtPlayer) ? 0.020 : 0.010;
+        player.sanity = Math.max(0.42, player.sanity - dt * eyeStareDrain);
+      }
+      const sanPct = Math.round(player.sanity * 100);
+      tempReadout.textContent = `${sanPct}%`;
+    } else {
+      tempReadout.textContent = `${tempVal}°C`;
+    }
+    windReadout.textContent = `${windSpeed} m/s`;
+
+    const sprintBoost = (keys['KeyW'] || keys['ArrowUp']) ? 1.65 : 1.0;
+    const walkSpeed = 2.6 * sprintBoost;
+    player.walkDist += walkSpeed * dt;
+    player.walkPhase += dt * 3.5 * sprintBoost;
+    distReadout.textContent = `${(player.walkDist * 0.85).toFixed(1)} m`;
+
+    const stepSin = Math.sin(player.walkPhase);
+    player.camBobX = stepSin * 0.042;
+    player.camBobY = -Math.abs(stepSin) * 0.13;
+    player.camRoll = stepSin * 0.02 + (gustFactor - 0.5) * 0.015;
+
+    const currentStepHalf = Math.floor(player.walkPhase / Math.PI);
+    if (currentStepHalf !== player.lastStepHalf) {
+      player.lastStepHalf = currentStepHalf;
+      Sfx.playSnowStep();
+    }
+
+    if (player.coldCalmTimer > 0) player.coldCalmTimer = Math.max(0, player.coldCalmTimer - dt);
+    if (player.strikeRecoil > 0) player.strikeRecoil = Math.max(0, player.strikeRecoil - dt * 5.5);
+    if (player.strikeRecoil < 0) player.strikeRecoil = Math.min(0, player.strikeRecoil + dt * 5.5);
+
+    // 处理“食指轻弹烟灰”动作计时与烟灰震落
+    if (player.ashTapTimer > 0) {
+      player.ashTapTimer = Math.max(0, player.ashTapTimer - dt);
+      if (player.ashTapTimer <= 0.22 && !player.ashTapDislodged) {
+        player.ashTapDislodged = true;
+        Sfx.playAshTap();
+        const ashChunks = Math.max(8, Math.round(6 + player.ashLength * 18));
+        spawnAshFlakes(lastEmberPos.x, lastEmberPos.y, ashChunks);
+        if (player.isLit) {
+          const sparkCnt = Math.max(5, Math.round(4 + player.ashLength * 12));
+          spawnFlintSparks(lastEmberPos.x, lastEmberPos.y, sparkCnt, true);
+        }
+        player.ashLength = 0.0;
+      }
+      if (player.ashTapTimer === 0) {
+        updatePromptUI();
+      }
+    }
+
+    player.stateTimer += dt;
+
+    let targetRightRaise = 0.0;
+    let targetThumbRetract = 0.0;
+    let targetFingerPinch = 0.0;
+    let targetCigRotate = 0.0;
+    let targetLeftBring = 0.0;
+    let targetHeadPitch = 0.0;
+
+    if (player.state === STATE.UNLIT_IDLE) {
+      targetRightRaise = 0.0;
+      targetThumbRetract = 0.0;
+      targetFingerPinch = 0.0;
+      targetCigRotate = 0.0;
+      targetLeftBring = 0.0;
+      player.pocketDip = 0.0;
+      if (!player.fidgetActive) {
+        player.lighterLidState = 0;
+        player.lighterFlame = 0.0;
+      }
+      player.emberHeat = lerp(player.emberHeat, 0.0, dt * 5.0);
+      player.fovScale = lerp(player.fovScale, 1.0, dt * 4.0);
+    }
+    else if (player.state === STATE.FLICKING_BUTT) {
+      // 阶段 A (0.00~0.18s): 大拇指内扣蓄力
+      // 阶段 B (0.18s): 拇指发力将带火星的烟蒂远远弹入风雪深处（掉入雪地滋啦熄灭）
+      // 阶段 C (0.38~1.08s): 空着的右手向下沉入防寒大衣兜，摸出一支崭新香烟抬起
+      targetLeftBring = 0.0;
+      if (!player.fidgetActive) {
+        player.lighterLidState = 0;
+        player.lighterFlame = 0.0;
+      }
+
+      if (player.stateTimer < 0.18) {
+        targetRightRaise = 0.25;
+        targetThumbRetract = 0.92;
+        targetFingerPinch = 0.45;
+        targetCigRotate = 0.0;
+      } else {
+        if (!player.buttFlicked) {
+          player.buttFlicked = true;
+          player.hasCigaretteInHand = false;
+          player.isLit = false;
+          player.emberHeat = 0.0;
+          player.ashLength = 0.0;
+          player.strikeRecoil = -0.65;
+          Sfx.playFingerFlick();
+
+          const startX = lastEmberPos.x - 14;
+          const startY = lastEmberPos.y + 22;
+          const initGroundY = Math.max(startY + 115, H * 0.805);
+
+          player.flickButt = {
+            x: startX,
+            y: startY,
+            groundX: startX,
+            groundY: initGroundY,
+            heightPx: initGroundY - startY,
+            vxGround: -(startX - W * 0.505) * 1.65 - gustFactor * 18,
+            vyGround: -32,
+            vyHeight: 155,
+            scale: 1.0,
+            rot: 0.35,
+            vRot: 16.5,
+            bounced: false,
+            onGround: false,
+            sizzled: false,
+            groundTimer: 0.0
+          };
+          spawnFlintSparks(startX, startY, 20, true);
+          spawnAshFlakes(startX, startY, 8);
+        }
+
+        targetRightRaise = 0.0;
+        targetThumbRetract = 0.0;
+        targetFingerPinch = 0.0;
+        targetCigRotate = 0.0;
+
+        if (player.stateTimer >= 0.38) {
+          if (!player.pocketReached) {
+            player.pocketReached = true;
+            Sfx.playPocketRustle();
+            updatePromptUI();
+          }
+          const dipPhase = Math.min(1.0, (player.stateTimer - 0.38) / 0.70);
+          player.pocketDip = Math.sin(dipPhase * Math.PI);
+
+          if (dipPhase >= 0.50 && !player.hasCigaretteInHand) {
+            player.hasCigaretteInHand = true;
+            player.isLit = false;
+            player.windExtinguished = false;
+            player.burnProgress = 0.0;
+            player.ashLength = 0.0;
+            player.emberHeat = 0.0;
+            player.cigCount++;
+            cigCountReadout.textContent = `第 ${player.cigCount} 支`;
+          }
+        }
+      }
+
+      if (player.stateTimer >= 1.10) {
+        player.pocketDip = 0.0;
+        player.hasCigaretteInHand = true;
+        if (player.flickAutoLight) {
+          startIgnitionSequence();
+        } else {
+          player.state = STATE.UNLIT_IDLE;
+          player.stateTimer = 0;
+          updatePromptUI();
+        }
+      }
+    }
+    else if (player.state === STATE.IGNITING) {
+      // 点击点烟/重新点烟：
+      // 阶段 1 (0.00~0.20s): 左手抬起并弹开打火机盖 (闭盖 -> 半开 -> 全开)
+      // 阶段 2 (0.30s): 拇指擦动火轮迸发火星，点燃防风火苗（阵风大时左手自动拢手护火）
+      // 阶段 3 (0.48~1.44s): 火苗包裹烟头引燃香烟
+      // 阶段 4 (1.44~2.25s): 香烟点燃完毕，立刻合上打火机盖收回左手；同时右手大拇指收缩、食指与中指夹着香烟旋转将烟嘴送至唇边深吸！
+      targetLeftBring = 1.0;
+      targetRightRaise = 0.72;
+      targetThumbRetract = 0.25;
+      targetFingerPinch = 0.35;
+      targetCigRotate = 0.0;
+      targetHeadPitch = -0.042;
+
+      if (player.stateTimer < 0.08) {
+        player.lighterLidState = 0;
+        player.lighterFlame = 0.0;
+      } else if (player.stateTimer < 0.20) {
+        player.lighterLidState = 1;
+        player.lighterFlame = 0.0;
+        if (!player.lidOpenPlayed) {
+          player.lidOpenPlayed = true;
+          Sfx.playZippoOpen();
+          updatePromptUI();
+        }
+      } else if (player.stateTimer < 1.44) {
+        // 0.30s~0.48s 擦动火轮瞬间切换到大拇指下压搓轮帧 (state 3: left_hand_strike.png)
+        player.lighterLidState = (player.stateTimer >= 0.30 && player.stateTimer < 0.48) ? 3 : 2;
+      }
+
+      if (player.stateTimer >= 0.30 && !player.flintStruck) {
+        player.flintStruck = true;
+        player.strikeRecoil = 1.0;
+        Sfx.playFlintStrike();
+        spawnFlintSparks(lastWickPos.x, lastWickPos.y, 38, false);
+        updatePromptUI();
+      }
+
+      if (player.stateTimer >= 0.31 && player.stateTimer < 1.44) {
+        player.lighterFlame = lerp(player.lighterFlame, 1.35, dt * 18.0);
+        // 特大阵风吹刮打火机火苗时，火舌偶尔被吹散出细碎火星
+        if (gustFactor > 0.68 && Math.random() < 0.22) {
+          spawnFlintSparks(lastWickPos.x, lastWickPos.y, 1, false);
+        }
+      }
+
+      // 0.48s ~ 1.44s: 烟头接触像素火苗引燃
+      if (player.stateTimer >= 0.48) {
+        player.isLit = true;
+        player.emberHeat = lerp(player.emberHeat, 1.0, dt * 9.0);
+        player.burnProgress = Math.min(1.0, player.burnProgress + dt * 0.075);
+        player.ashLength = Math.min(1.0, player.ashLength + dt * 0.18);
+        player.fovScale = lerp(player.fovScale, 0.92, dt * 4.0);
+        player.frostLevel = Math.max(0.06, player.frostLevel - dt * 0.28);
+        player.coldCalmTimer = 5.0;
+
+        player.crackleCooldown -= dt;
+        if (player.crackleCooldown <= 0) {
+          player.crackleCooldown = 0.10 + Math.random() * 0.08;
+          Sfx.playTobaccoCrackle(Math.random() < 0.28);
+          spawnFlintSparks(lastEmberPos.x, lastEmberPos.y, 4, true);
+        }
+      }
+
+      // 1.44s ~ 1.55s: 香烟已点燃，左手合上打火机盖（半开过渡，火苗瞬间熄灭），右手大拇指收缩、食指中指夹烟旋转靠近嘴唇
+      if (player.stateTimer >= 1.44 && player.stateTimer < 1.55) {
+        player.lighterLidState = 1;
+        player.lighterFlame = 0.0;
+        targetLeftBring = 0.45;
+        targetThumbRetract = 1.0;
+        targetFingerPinch = 1.0;
+        targetCigRotate = 0.75;
+        targetRightRaise = 0.92;
+      }
+
+      // 1.55s ~ 2.22s: 打火机盖彻底合拢咔哒落锁并收回左侧；右手食指与中指夹着旋转后的香烟将烟嘴贴近嘴唇完成深吸
+      if (player.stateTimer >= 1.55) {
+        player.lighterLidState = 0;
+        player.lighterFlame = 0.0;
+        if (!player.lidClosePlayed) {
+          player.lidClosePlayed = true;
+          player.strikeRecoil = 0.42;
+          Sfx.playZippoClose();
+          updatePromptUI();
+        }
+        targetLeftBring = 0.0;
+        targetThumbRetract = 1.0;
+        targetFingerPinch = 1.0;
+        targetCigRotate = 1.0;
+        targetRightRaise = 1.0;
+      }
+
+      if (player.stateTimer >= 2.22) {
+        player.lighterLidState = 0;
+        player.lighterFlame = 0.0;
+        player.state = STATE.EXHALING;
+        player.stateTimer = 0;
+        player.lastInhaleStrength = 1.15;
+        Sfx.playExhaleBreath();
+        spawnAshFlakes(lastEmberPos.x, lastEmberPos.y, 4);
+        updatePromptUI();
+      }
+    }
+    else if (player.state === STATE.INHALING) {
+      targetLeftBring = 0.0;
+      if (!player.fidgetActive) {
+        player.lighterLidState = 0;
+        player.lighterFlame = 0.0;
+      }
+
+      targetThumbRetract = 1.0;
+      targetFingerPinch = 1.0;
+      targetCigRotate = 1.0;
+      targetRightRaise = player.stateTimer < 0.12
+        ? (0.45 + (player.stateTimer / 0.12) * 0.40)
+        : 1.0;
+      targetHeadPitch = player.stateTimer >= 0.35 ? -0.024 : -0.010;
+
+      if (player.stateTimer < 0.44) {
+        // 动作递近阶段：烟嘴正在旋转靠近嘴唇，尚未开始猛吸
+        player.emberHeat = lerp(player.emberHeat, 0.38, dt * 6.0);
+        player.fovScale = lerp(player.fovScale, 0.97, dt * 3.5);
+      } else {
+        // 0.44s 烟嘴到位 -> 然后吸烟！同时烟头前端逐渐积聚灰白色像素烟灰柱
+        if (!player.inhaleStartedSound) {
+          player.inhaleStartedSound = true;
+          Sfx.playTobaccoCrackle(true);
+        }
+        const drawPulse = 0.92 + 0.08 * Math.sin(player.stateTimer * 9.0);
+        player.emberHeat = lerp(player.emberHeat, drawPulse, dt * 10.5);
+        player.burnProgress = Math.min(1.0, player.burnProgress + dt * 0.165);
+        player.ashLength = Math.min(1.0, player.ashLength + dt * 0.38);
+        player.fovScale = lerp(player.fovScale, 0.91, dt * 4.5);
+        player.holdInhaleTime += dt;
+        player.coldCalmTimer = 5.0;
+
+        player.crackleCooldown -= dt;
+        if (player.crackleCooldown <= 0) {
+          player.crackleCooldown = 0.09 + Math.random() * 0.08;
+          Sfx.playTobaccoCrackle(Math.random() < 0.25);
+          spawnFlintSparks(lastEmberPos.x, lastEmberPos.y, 4, true);
+        }
+      }
+
+      updatePromptUI();
+
+      const minInhale = 1.68;
+      const maxInhale = 2.85;
+      const doneInhale = (!player.pointerDown && player.stateTimer >= minInhale) || (player.stateTimer >= maxInhale);
+
+      if (doneInhale) {
+        player.state = STATE.EXHALING;
+        player.lastInhaleStrength = Math.min(1.35, 0.85 + player.holdInhaleTime * 0.35);
+        player.stateTimer = 0;
+        Sfx.playExhaleBreath();
+        spawnAshFlakes(lastEmberPos.x, lastEmberPos.y, 4);
+        updatePromptUI();
+      }
+    }
+    else if (player.state === STATE.EXHALING) {
+      targetRightRaise = 0.04;
+      targetThumbRetract = 0.0;
+      targetFingerPinch = 0.0;
+      targetCigRotate = 0.0;
+      targetLeftBring = 0.0;
+      targetHeadPitch = player.stateTimer < 1.1 ? 0.042 : 0.0;
+      if (!player.fidgetActive) {
+        player.lighterLidState = 0;
+        player.lighterFlame = 0.0;
+      }
+
+      player.emberHeat = lerp(player.emberHeat, 0.32, dt * 3.5);
+      player.fovScale = lerp(player.fovScale, 1.02, dt * 3.5);
+      player.frostLevel = Math.max(0.05, player.frostLevel - dt * 0.24);
+
+      if (player.stateTimer < 1.15) {
+        spawnExhaleSmokeCloud(W * 0.50, H * 0.86, gustFactor, player.lastInhaleStrength || 1.0, dt);
+      }
+
+      if (player.stateTimer >= 1.65) {
+        player.state = STATE.LIT_IDLE;
+        player.stateTimer = 0;
+        updatePromptUI();
+      }
+    }
+    else if (player.state === STATE.LIT_IDLE) {
+      targetRightRaise = 0.0;
+      targetThumbRetract = 0.0;
+      targetFingerPinch = 0.0;
+      targetCigRotate = 0.0;
+      targetLeftBring = 0.0;
+      targetHeadPitch = 0.0;
+      if (!player.fidgetActive) {
+        player.lighterLidState = 0;
+        player.lighterFlame = 0.0;
+      }
+
+      const windStoke = 0.28 + gustFactor * 0.12 + Math.sin(elapsed * 6.0) * 0.04;
+      player.emberHeat = lerp(player.emberHeat, windStoke, dt * 4.0);
+      player.burnProgress = Math.min(1.0, player.burnProgress + dt * 0.0035);
+      player.ashLength = Math.min(1.0, player.ashLength + dt * 0.022);
+      player.fovScale = lerp(player.fovScale, 1.0, dt * 3.5);
+
+      // 若烟灰积聚过长且遭遇强阵风，狂风会自动吹落过长的烟灰柱
+      if (player.ashLength >= 0.94 && gustFactor > 0.72) {
+        spawnAshFlakes(lastEmberPos.x, lastEmberPos.y, 14);
+        spawnFlintSparks(lastEmberPos.x, lastEmberPos.y, 6, true);
+        player.ashLength = 0.08;
+        updatePromptUI();
+      }
+
+      // 若在狂风暴雪中长时间 (>15秒) 未抽烟，风雪会吹灭烟头，下次点击即可重新开盖打火点烟
+      if (player.stateTimer >= 15.0 && player.burnProgress < 0.94) {
+        player.isLit = false;
+        player.windExtinguished = true;
+        player.emberHeat = 0.0;
+        player.state = STATE.UNLIT_IDLE;
+        player.stateTimer = 0;
+        spawnAshFlakes(lastEmberPos.x, lastEmberPos.y, 5);
+        updatePromptUI();
+      }
+    }
+
+    // ── 左手独立把玩 Zippo 打火机系统（按一次 F 开盖打火持续燃烧把玩，再按一次 F 甩腕合盖熄灭）──
+    function spawnWickExtinguishSmoke() {
+      for (let k = 0; k < 3; k++) {
+        smokeParticles.push({
+          type: 'sidestream',
+          x: lastWickPos.x + (Math.random() - 0.5) * 6,
+          y: lastWickPos.y - 4,
+          vx: -22 - gustFactor * 36 + (Math.random() - 0.5) * 14,
+          vy: -42 - Math.random() * 26,
+          r: 4.5 + Math.random() * 4.5,
+          vr: 16 + Math.random() * 12,
+          alpha: 0.36,
+          life: 1.0,
+          decay: 1.15 + Math.random() * 0.35,
+          rot: 0,
+          vRot: 0,
+          seed: Math.random() * 100
+        });
+      }
+    }
+
+    let targetFidgetRaise = 0.0;
+    let targetFidgetOffX = 0.0;
+    let targetFidgetOffY = 0.0;
+    let targetFidgetRot = 0.0;
+
+    if (player.fidgetActive && player.state !== STATE.IGNITING) {
+      player.fidgetTimer += dt;
+      const ft = player.fidgetTimer;
+
+      if (player.fidgetPhase === 'OPENING') {
+        // 按下 F 开盖打火阶段 (0.00 ~ 0.46s) -> 随后进入 LIT_HOLD 持续燃火把玩
+        targetFidgetRaise = 1.0;
+        if (ft < 0.08) {
+          player.lighterLidState = 0;
+          player.lighterFlame = 0.0;
+          targetFidgetRot = -0.10;
+          targetFidgetOffY = 8;
+        } else if (ft < 0.17) {
+          player.lighterLidState = 1;
+          player.lighterFlame = 0.0;
+          targetFidgetRot = 0.17;
+          targetFidgetOffY = -14;
+          targetFidgetOffX = -6;
+          if (!(player.fidgetStepFlags & 1)) {
+            player.fidgetStepFlags |= 1;
+            Sfx.playZippoOpen();
+          }
+        } else if (ft < 0.28) {
+          player.lighterLidState = 2;
+          targetFidgetRot = 0.08;
+          targetFidgetOffY = -6;
+        } else if (ft < 0.46) {
+          // 大拇指用力下压搓动火轮 (state 3: left_hand_strike.png)
+          player.lighterLidState = 3;
+          targetFidgetRot = 0.03;
+          targetFidgetOffY = 4;
+          if (!(player.fidgetStepFlags & 2)) {
+            player.fidgetStepFlags |= 2;
+            player.strikeRecoil = 0.88;
+            Sfx.playFlintStrike();
+            spawnFlintSparks(lastWickPos.x, lastWickPos.y, 34, false);
+          }
+          player.lighterFlame = lerp(player.lighterFlame, 1.24, dt * 18.0);
+        } else {
+          player.fidgetPhase = 'LIT_HOLD';
+          player.fidgetTimer = 0.0;
+        }
+      }
+      else if (player.fidgetPhase === 'LIT_HOLD') {
+        // 持续燃火把玩状态：火苗一直燃着，左手手腕带着火机自然微晃赏火，直到玩家再次按下 F 关闭
+        targetFidgetRaise = 1.0;
+        player.lighterLidState = 2;
+        const flamePulse = 1.20 + 0.08 * Math.sin(elapsed * 11.0);
+        player.lighterFlame = lerp(player.lighterFlame, flamePulse, dt * 14.0);
+
+        const swayWave = Math.sin(ft * 3.2);
+        targetFidgetRot = swayWave * 0.10;
+        targetFidgetOffX = swayWave * 11;
+        targetFidgetOffY = -8 + Math.cos(ft * 3.2) * 4;
+        player.coldCalmTimer = Math.max(player.coldCalmTimer, 3.2);
+        player.frostLevel = Math.max(0.06, player.frostLevel - dt * 0.10);
+
+        if (gustFactor > 0.65 && Math.random() < 0.16) {
+          spawnFlintSparks(lastWickPos.x, lastWickPos.y, 1, false);
+        }
+      }
+      else if (player.fidgetPhase === 'CLOSING') {
+        // 再次按下 F：甩手合上机盖并熄灭火苗 (0.00 ~ 0.34s)
+        targetFidgetRaise = ft < 0.18 ? 0.65 : 0.0;
+        if (ft < 0.09) {
+          player.lighterLidState = 1;
+          if (player.lighterFlame > 0.1 && !(player.fidgetStepFlags & 4)) {
+            player.fidgetStepFlags |= 4;
+            spawnWickExtinguishSmoke();
+          }
+          player.lighterFlame = 0.0;
+          targetFidgetRot = -0.16;
+          targetFidgetOffY = 10;
+        } else if (ft < 0.34) {
+          player.lighterLidState = 0;
+          player.lighterFlame = 0.0;
+          targetFidgetRot = 0.0;
+          if (!(player.fidgetStepFlags & 8)) {
+            player.fidgetStepFlags |= 8;
+            player.strikeRecoil = 0.40;
+            Sfx.playZippoClose();
+          }
+        } else {
+          player.fidgetActive = false;
+          player.fidgetLitTarget = false;
+          player.fidgetPhase = 'CLOSED';
+          player.lighterLidState = 0;
+          player.lighterFlame = 0.0;
+          updatePromptUI();
+        }
+      }
+    }
+
+    player.fidgetRaise = lerp(player.fidgetRaise, targetFidgetRaise, dt * 12.0);
+    player.fidgetOffsetX = lerp(player.fidgetOffsetX, targetFidgetOffX, dt * 15.0);
+    player.fidgetOffsetY = lerp(player.fidgetOffsetY, targetFidgetOffY, dt * 15.0);
+    player.fidgetRot = lerp(player.fidgetRot, targetFidgetRot, dt * 16.0);
+
+    const spR = springStep(player.rightHandRaise, targetRightRaise, player.rightHandVel, 68.0, 12.0, dt);
+    player.rightHandRaise = spR.val;
+    player.rightHandVel = spR.vel;
+    player.wristLagRight = lerp(player.wristLagRight, player.rightHandVel * 0.10, dt * 14.0);
+
+    const spThumb = springStep(player.thumbRetract, targetThumbRetract, player.thumbRetractVel, 115.0, 15.0, dt);
+    player.thumbRetract = Math.max(0, Math.min(1.08, spThumb.val));
+    player.thumbRetractVel = spThumb.vel;
+
+    const spPinch = springStep(player.fingerPinch, targetFingerPinch, player.fingerPinchVel, 105.0, 14.5, dt);
+    player.fingerPinch = Math.max(0, Math.min(1.08, spPinch.val));
+    player.fingerPinchVel = spPinch.vel;
+
+    const spCig = springStep(player.cigRotate, targetCigRotate, player.cigRotateVel, 138.0, 16.0, dt);
+    player.cigRotate = Math.max(0, Math.min(1.08, spCig.val));
+    player.cigRotateVel = spCig.vel;
+
+    const spL = springStep(player.leftHandBring, targetLeftBring, player.leftHandVel, 84.0, 13.5, dt);
+    player.leftHandBring = spL.val;
+    player.leftHandVel = spL.vel;
+    player.wristLagLeft = lerp(player.wristLagLeft, player.leftHandVel * 0.10, dt * 14.0);
+
+    player.headPitchOffset = lerp(player.headPitchOffset, targetHeadPitch, dt * 4.5);
+    player.lookX = lerp(player.lookX, player.targetLookX, dt * 5.0);
+    player.lookY = lerp(player.lookY, player.targetLookY + player.headPitchOffset, dt * 5.0);
+
+    player.frostLevel = Math.min(0.58, player.frostLevel + dt * 0.03 * gustFactor);
+
+    const isInhalingNow = (player.state === STATE.INHALING && player.stateTimer >= 0.44) || (player.state === STATE.IGNITING && player.stateTimer >= 0.48 && player.stateTimer < 2.15);
+    Sfx.updateContinuous(
+      elapsed,
+      gustFactor,
+      player.lighterFlame > 0.25,
+      isInhalingNow ? player.emberHeat : 0.0
+    );
+
+    if (player.flickButt) {
+      const b = player.flickButt;
+      const perspectiveFactor = Math.max(0.45, (b.groundY - H * 0.50) / (H * 0.35));
+
+      if (!b.onGround) {
+        b.groundX += b.vxGround * dt;
+        b.groundY += b.vyGround * dt;
+        b.heightPx += b.vyHeight * dt;
+        b.vyHeight -= 1180 * dt;
+        b.rot += b.vRot * dt;
+
+        // 落地检测：当离地高度 heightPx <= 0 时真实落在两手之间的前景雪地上
+        if (b.heightPx <= 0.0) {
+          b.heightPx = 0.0;
+          if (!b.bounced) {
+            // 第一次触地：在冻硬的雪面上轻微弹跳一下并迸出火星
+            b.bounced = true;
+            b.vyHeight = 145;
+            b.vxGround *= 0.25;
+            b.vyGround = walkSpeed * 8.0;
+            b.vRot = 4.5;
+            spawnFlintSparks(b.groundX, b.groundY, 8, true);
+            spawnAshFlakes(b.groundX, b.groundY, 4);
+          } else {
+            // 第二次触地：彻底平躺在前景雪地地面上，随玩家向前迈步而沿地面向后退去
+            b.onGround = true;
+            b.sizzled = true;
+            b.vyHeight = 0;
+            b.vxGround = 0;
+            b.vyGround = 0;
+            b.vRot = 0;
+            b.rot = 0.08;
+            b.groundTimer = 0.0;
+            Sfx.playButtSizzleInSnow();
+          }
+        }
+      } else {
+        b.groundTimer += dt;
+        // 躺在雪地上的烟蒂随玩家向前行走而自然向屏幕下方后退
+        b.groundY += walkSpeed * 15.5 * perspectiveFactor * dt;
+        b.groundX += (b.groundX - W * 0.50) * 0.42 * dt;
+      }
+
+      b.x = b.groundX;
+      b.y = b.groundY - b.heightPx;
+      b.scale = Math.max(0.68, Math.min(1.18, 0.80 * (0.45 + 0.55 * perspectiveFactor)));
+
+      if (!b.onGround && Math.random() < 0.45) {
+        spawnFlintSparks(b.x, b.y, 1, true);
+      }
+
+      // 刚落在雪地上时冒出几缕“滋啦”熄灭白烟
+      if (b.onGround && b.groundTimer < 1.65 && Math.random() < 0.46) {
+        smokeParticles.push({
+          type: 'sidestream',
+          x: b.x + 10 * b.scale + (Math.random() - 0.5) * 6,
+          y: b.y - 2,
+          vx: -18 - gustFactor * 38 + (Math.random() - 0.5) * 14,
+          vy: -36 - Math.random() * 26,
+          r: (4.0 + Math.random() * 4.5) * b.scale,
+          vr: 14 + Math.random() * 12,
+          alpha: 0.42 * (1.0 - b.groundTimer / 1.65),
+          life: 1.0,
+          decay: 1.05 + Math.random() * 0.35,
+          rot: 0,
+          vRot: 0,
+          seed: Math.random() * 100
+        });
+      }
+
+      // 当玩家继续向前走、地上的烟蒂从脚下移出屏幕底部后清除
+      if (b.groundY > H + 48) {
+        player.flickButt = null;
+      }
+    }
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sp = sparks[i];
+      sp.x += (sp.vx - gustFactor * 95) * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 420 * dt;
+      sp.life -= sp.decay * dt;
+      if (sp.life <= 0) sparks.splice(i, 1);
+    }
+
+    for (let i = ashFlakes.length - 1; i >= 0; i--) {
+      const af = ashFlakes[i];
+      af.x += (af.vx - gustFactor * 125) * dt;
+      af.y += af.vy * dt;
+      af.life -= dt * 0.85;
+      if (af.life <= 0) ashFlakes.splice(i, 1);
+    }
+
+    for (let i = smokeParticles.length - 1; i >= 0; i--) {
+      const sm = smokeParticles[i];
+      const turbX = Math.sin(elapsed * 2.8 + sm.seed) * 52;
+      const turbY = Math.cos(elapsed * 2.3 + sm.seed) * 32;
+      sm.x += (sm.vx + turbX - gustFactor * 92) * dt;
+      sm.y += (sm.vy + turbY) * dt;
+      sm.r += sm.vr * dt;
+      sm.rot += sm.vRot * dt;
+      sm.life -= sm.decay * dt;
+      if (sm.life <= 0) smokeParticles.splice(i, 1);
+    }
+
+    updateSkyEye(dt);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 7B. 苍穹深渊巨眼行为控制器：自然周期眨眼（单眨/双眨）、环视雪谷与锁定凝视角色
+  // ══════════════════════════════════════════════════════════════════════════
+  const skyEye = {
+    gazeX: -0.34,
+    gazeY: 0.14,
+    targetGazeX: -0.34,
+    targetGazeY: 0.14,
+    blinkOpen: 1.0,
+    pupilScale: 1.0,
+    stareIntensity: 0.0,
+    isStaringAtPlayer: false,
+    gazeTimer: 1.9,
+    wanderRemaining: 1,
+    blinkCooldown: 2.3,
+    isBlinking: false,
+    blinkTimer: 0.0,
+    blinkDuration: 0.28,
+    doubleBlinkPending: false
+  };
+  window.skyEye = skyEye;
+
+  function triggerSkyEyeBlink(allowDouble = true) {
+    if (skyEye.isBlinking) return;
+    skyEye.isBlinking = true;
+    skyEye.blinkTimer = 0.0;
+    skyEye.blinkDuration = 0.26 + Math.random() * 0.07;
+    skyEye.doubleBlinkPending = allowDouble && Math.random() < 0.26;
+  }
+
+  function updateSkyEye(dt) {
+    // 1. 眨眼调度与上下眼睑闭合曲线
+    if (!skyEye.isBlinking) {
+      skyEye.blinkCooldown -= dt;
+      if (skyEye.blinkCooldown <= 0) {
+        triggerSkyEyeBlink(true);
+        skyEye.blinkCooldown = 2.6 + Math.random() * 3.2;
+      }
+    }
+
+    let baseOpen = skyEye.isStaringAtPlayer ? 1.04 : 0.98;
+    if (skyEye.isBlinking) {
+      skyEye.blinkTimer += dt;
+      const p = skyEye.blinkTimer / skyEye.blinkDuration;
+      if (p < 0.34) {
+        // 快速闭眼
+        const k = p / 0.34;
+        skyEye.blinkOpen = baseOpen * (1.0 - k * k);
+      } else if (p < 0.48) {
+        // 闭合停顿瞬间
+        skyEye.blinkOpen = 0.0;
+      } else if (p < 1.0) {
+        // 顺滑睁眼
+        const k = (p - 0.48) / 0.52;
+        const easeOut = 1.0 - Math.pow(1.0 - k, 2.2);
+        skyEye.blinkOpen = baseOpen * easeOut;
+      } else {
+        skyEye.blinkOpen = baseOpen;
+        skyEye.isBlinking = false;
+        if (skyEye.doubleBlinkPending) {
+          skyEye.doubleBlinkPending = false;
+          skyEye.blinkCooldown = 0.11;
+        }
+      }
+    } else {
+      skyEye.blinkOpen = lerp(skyEye.blinkOpen, baseOpen, dt * 8.0);
+    }
+
+    // 2. 视线巡视与“偶尔盯着角色看”状态切换
+    skyEye.gazeTimer -= dt;
+    const playerMakingFire = (player.state === STATE.IGNITING && player.stateTimer < 1.2) ||
+                             (player.fidgetActive && player.fidgetPhase === 'OPENING');
+    if (playerMakingFire && !skyEye.isStaringAtPlayer && skyEye.gazeTimer > 0.6) {
+      // 玩家在极夜里打火时容易引起巨眼的注意，提前转头盯向玩家
+      skyEye.wanderRemaining = 0;
+      skyEye.gazeTimer = 0.15;
+    }
+
+    if (skyEye.gazeTimer <= 0) {
+      if (skyEye.wanderRemaining <= 0) {
+        // 进入【盯着角色看】状态 (持续 3.0 ~ 4.8 秒)
+        skyEye.isStaringAtPlayer = true;
+        skyEye.gazeTimer = 3.1 + Math.random() * 1.8;
+        skyEye.wanderRemaining = 1 + Math.floor(Math.random() * 2);
+        if (Math.random() < 0.55) triggerSkyEyeBlink(false);
+      } else {
+        // 进入【环视四周雪岭与远古巨碑】状态
+        skyEye.isStaringAtPlayer = false;
+        skyEye.wanderRemaining--;
+        skyEye.gazeTimer = 1.6 + Math.random() * 1.8;
+        const presets = [
+          [-0.44,  0.15],
+          [ 0.46,  0.12],
+          [-0.35, -0.16],
+          [ 0.38, -0.14],
+          [-0.22,  0.32],
+          [ 0.28,  0.28]
+        ];
+        const pick = presets[Math.floor(Math.random() * presets.length)];
+        skyEye.targetGazeX = pick[0] + (Math.random() - 0.5) * 0.10;
+        skyEye.targetGazeY = pick[1] + (Math.random() - 0.5) * 0.08;
+        if (Math.random() < 0.35) triggerSkyEyeBlink(false);
+      }
+    }
+
+    if (skyEye.isStaringAtPlayer) {
+      // 死死盯着屏幕前的角色（视线正对相机并实时追踪角色视角晃动与步伐）
+      const microX = Math.sin(elapsed * 2.3) * 0.012;
+      const microY = Math.cos(elapsed * 1.9) * 0.012;
+      skyEye.targetGazeX = Math.max(-0.25, Math.min(0.25, -player.lookX * 0.42 + microX));
+      skyEye.targetGazeY = Math.max(-0.22, Math.min(0.20, -0.04 - player.lookY * 0.35 + microY));
+      skyEye.stareIntensity = lerp(skyEye.stareIntensity, 1.0, dt * 4.5);
+      const targetPupil = (player.lighterFlame > 0.2 || player.emberHeat > 0.5) ? 0.68 : 0.78;
+      skyEye.pupilScale = lerp(skyEye.pupilScale, targetPupil, dt * 5.5);
+    } else {
+      skyEye.stareIntensity = lerp(skyEye.stareIntensity, 0.0, dt * 3.8);
+      skyEye.pupilScale = lerp(skyEye.pupilScale, 1.06 + Math.sin(elapsed * 1.4) * 0.05, dt * 4.0);
+    }
+
+    // 眼球快速扫视 (Saccade) 运动插值
+    const saccadeSpeed = skyEye.isStaringAtPlayer ? 10.5 : 8.5;
+    skyEye.gazeX = lerp(skyEye.gazeX, skyEye.targetGazeX, dt * saccadeSpeed);
+    skyEye.gazeY = lerp(skyEye.gazeY, skyEye.targetGazeY, dt * saccadeSpeed);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 8. 渲染管线：WebGL 宏大雪山奇观 + 前景暴风雪 + 原图像素双手前景与动态像素特效
+  // ══════════════════════════════════════════════════════════════════════════
+  function renderFrame(dt) {
+    const vista = VISTAS[currentVistaIdx];
+    const gustFactor = 0.55 + 0.32 * Math.sin(elapsed * 0.65) + 0.13 * Math.cos(elapsed * 1.9);
+
+    const lightIntensity = Math.min(1.6, player.lighterFlame * 0.85 + player.emberHeat * 0.95);
+    const lightUvX = player.lighterFlame > 0.2 ? (lastWickPos.x / W) : (lastEmberPos.x / W);
+    const lightUvY = 1.0 - (player.lighterFlame > 0.2 ? (lastWickPos.y / H) : (lastEmberPos.y / H));
+
+    if (hasWebGL && gl) {
+      gl.useProgram(glProgram);
+      gl.uniform2f(glUniforms.uRes, glCanvas.width, glCanvas.height);
+      gl.uniform1f(glUniforms.uTime, elapsed);
+      gl.uniform1f(glUniforms.uWalkZ, player.walkDist);
+      gl.uniform2f(glUniforms.uCamLook, player.lookX + player.camBobX, player.lookY);
+      gl.uniform1f(glUniforms.uCamBobY, player.camBobY);
+      gl.uniform1f(glUniforms.uCamRoll, player.camRoll);
+      gl.uniform1f(glUniforms.uFovScale, player.fovScale);
+      gl.uniform3fv(glUniforms.uSkyTop, vista.skyTop);
+      gl.uniform3fv(glUniforms.uSkyHorizon, vista.skyHorizon);
+      gl.uniform3fv(glUniforms.uEclipseColor, vista.eclipseColor);
+      gl.uniform3fv(glUniforms.uAuroraColor, vista.auroraColor);
+      gl.uniform3fv(glUniforms.uFogTint, vista.fogTint);
+      gl.uniform1f(glUniforms.uThemeId, vista.themeId);
+      gl.uniform3f(glUniforms.uEmberLight, lightUvX, lightUvY, lightIntensity);
+      gl.uniform2f(glUniforms.uEyeGaze, skyEye.gazeX, skyEye.gazeY);
+      gl.uniform4f(glUniforms.uEyeState, skyEye.blinkOpen, skyEye.pupilScale, skyEye.stareIntensity, elapsed);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+
+    ctx.save();
+    ctx.scale(DPR, DPR);
+    ctx.clearRect(0, 0, W, H);
+
+    // 1. 绘制 3D 景深暴风雪
+    drawDrivingBlizzard(ctx, W, H, dt, gustFactor, lastWickPos.x, lastWickPos.y, lightIntensity);
+
+    // 1B. 绘制雪道前方的旅人余烬信标点（每走过 18 米自动偶遇下一条旅人雪地留言）
+    const curWalkStep = Math.floor((player.walkDist * 0.85) / 18.0);
+    if (curWalkStep > lastAutoNoteStep) {
+      lastAutoNoteStep = curWalkStep;
+      renderToastNote(currentToastIdx + 1);
+    }
+    drawSnowTrailNoteBeacon(ctx, W, H);
+
+    // 2. 绘制被弹飞进风雪中的旧烟蒂
+    if (player.flickButt) {
+      drawFlickedButt(ctx, player.flickButt);
+    }
+
+    // 3. 第一人称双手随步伐与呼吸的摆动
+    const swayX = Math.sin(player.walkPhase) * 14 + player.lookX * -26;
+    const swayY = Math.abs(Math.cos(player.walkPhase)) * 15 + Math.sin(elapsed * 2.1) * 4 + player.lookY * 20;
+
+    // 4. 直接渲染从用户原图中提取的【第一人称像素左右手、黄铜打火机、像素火苗、香烟与波动像素青烟】
+    drawPixelArtForegroundHands(ctx, W, H, swayX, swayY, gustFactor);
+
+    if (player.isLit && player.hasCigaretteInHand && Math.random() < 0.48) {
+      spawnSidestreamSmoke(lastEmberPos.x, lastEmberPos.y, gustFactor);
+    }
+
+    // 5. 绘制像素风格燧石火星与飘散烟灰
+    drawPixelSparksAndAsh(ctx);
+
+    // 6. 绘制多瓣翻滚吐烟云团
+    drawVolumetricSmoke(ctx, lastEmberPos.x, lastEmberPos.y, lightIntensity);
+
+    // 7. 绘制屏幕镜头极寒凝霜、落雪融滴与深吸感官暖光脉动
+    drawSensoryFrostAndVignette(ctx, W, H);
+
+    ctx.restore();
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 9. 原图像素手部前景渲染引擎 (打火机开合盖三态 + 烟灰积聚与食指弹烟灰 + 拇指扣弹烟蒂掏新烟 + 拢手护火)
+  // ══════════════════════════════════════════════════════════════════════════
+  function drawDynamicCigarette1x(c1x, t, burnProg, ashLen, tapBounceY, isLit) {
+    // 在 180x167 原生 1x 像素网格上逐像素光栅化香烟（含烟头前端逐渐积聚的灰白色像素烟灰柱）
+    const px = lerp(93.0, 88.0, t) * 0.5;
+    const py = lerp(93.0, 92.0, t) * 0.5;
+
+    const fx = lerp(62.0, 78.0, t) * 0.5;
+    const fy = lerp(136.0, 128.0, t) * 0.5;
+
+    const exFull = lerp(135.0, 96.0, t) * 0.5;
+    const eyFull = lerp(33.0, 38.0, t) * 0.5;
+
+    const shaftScale = 0.40 + 0.60 * (1.0 - Math.min(0.98, burnProg));
+    const ex = px + (exFull - px) * shaftScale;
+    const ey = py + (eyFull - py) * shaftScale + tapBounceY;
+
+    const rFilt = lerp(3.8, 4.8, t);
+    const rPinch = lerp(3.8, 3.9, t);
+    const rEmb = lerp(3.6, 2.9, t) * shaftScale + rPinch * (1.0 - shaftScale);
+
+    // 若已点燃且积聚了烟灰 (ashLen > 0.04)，在燃烬前端延伸出灰白色像素烟灰段
+    const extraAshUnits = isLit ? (ashLen * 6.4) : 0.0;
+
+    function drawSeg(x0, y0, r0, x1, y1, r1, isFilterSeg) {
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const segLen = Math.max(0.001, Math.hypot(dx, dy));
+      const ux = dx / segLen;
+      const uy = dy / segLen;
+      let nx = -uy;
+      let ny = ux;
+      if (nx < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+
+      const totalReach = isFilterSeg ? (segLen + 1.4) : (segLen + extraAshUnits + 1.4);
+      const minX = Math.max(1, Math.floor(Math.min(x0, x0 + ux * totalReach) - Math.max(r0, r1) - 3));
+      const maxX = Math.min(178, Math.ceil(Math.max(x0, x0 + ux * totalReach) + Math.max(r0, r1) + 3));
+      const minY = Math.max(1, Math.floor(Math.min(y0, y0 + uy * totalReach) - Math.max(r0, r1) - 3));
+      const maxY = Math.min(165, Math.ceil(Math.max(y0, y0 + uy * totalReach) + Math.max(r0, r1) + 3));
+
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const vx = x - x0;
+          const vy = y - y0;
+          const along = vx * ux + vy * uy;
+          if (along < -1.4 || along > totalReach) continue;
+
+          const s = Math.max(0.0, Math.min(1.0, along / segLen));
+          const rad = lerp(r0, r1, s);
+          // 烟灰柱越长，末端产生轻微重力下垂感
+          const ashPast = (!isFilterSeg && along > segLen) ? (along - segLen) : 0.0;
+          const droopY = ashPast > 2.2 ? (ashPast - 2.2) * 0.35 : 0.0;
+          const perp = vx * nx + (vy - droopY) * ny;
+          const effRad = ashPast > 0 ? Math.max(1.8, rad - ashPast * 0.10) : rad;
+          if (Math.abs(perp) > effRad) continue;
+
+          const isEdge = (Math.abs(perp) >= effRad - 1.05) || (isFilterSeg && along < -0.2) || (!isFilterSeg && along > segLen + extraAshUnits);
+          const relW = (perp + effRad) / Math.max(0.01, 2.0 * effRad);
+
+          if (isFilterSeg) {
+            const capDepth = 1.0 + t * 2.5;
+            if (t > 0.20 && along < capDepth) {
+              if (isEdge || Math.abs(along - capDepth) < 0.95) {
+                c1x.fillStyle = '#3a231b';
+              } else {
+                c1x.fillStyle = Math.abs(perp) < effRad * 0.55 ? '#e0b27c' : '#bc8a56';
+              }
+            } else if (isEdge) {
+              c1x.fillStyle = '#3a231b';
+            } else {
+              c1x.fillStyle = relW < 0.36 ? '#eb913a' : (relW < 0.72 ? '#cc7026' : '#944e22');
+            }
+            c1x.fillRect(x, y, 1, 1);
+          } else {
+            if (along > segLen) {
+              // 烟头前端积聚的灰白色分层像素烟灰柱 (带暗红裂纹与深灰节理)
+              const ringIdx = Math.floor(ashPast * 1.4);
+              if (isEdge) {
+                c1x.fillStyle = '#3e3632';
+              } else if (ashPast < 1.2 && ((x + y) % 3 === 0)) {
+                c1x.fillStyle = '#ff5e18';
+              } else if (ringIdx % 2 === 0) {
+                c1x.fillStyle = relW < 0.45 ? '#d8d2cc' : (relW < 0.78 ? '#afa8a2' : '#7e7670');
+              } else {
+                c1x.fillStyle = relW < 0.45 ? '#bcb6b0' : (relW < 0.78 ? '#8e8882' : '#645c58');
+              }
+              c1x.fillRect(x, y, 1, 1);
+              continue;
+            }
+
+            const distFromTip = segLen - along;
+            if (distFromTip <= 3.6) {
+              if (isLit) {
+                if (isEdge) {
+                  c1x.fillStyle = '#582c1c';
+                } else if (distFromTip < 1.6) {
+                  c1x.fillStyle = relW < 0.55 ? '#ffb238' : '#f56c1c';
+                } else if (distFromTip < 3.0) {
+                  c1x.fillStyle = relW < 0.50 ? '#f56c1c' : '#d43812';
+                } else {
+                  c1x.fillStyle = '#582c1c';
+                }
+              } else {
+                c1x.fillStyle = isEdge ? '#3a231b' : '#cec2af';
+              }
+            } else if (isEdge) {
+              c1x.fillStyle = '#3a231b';
+            } else {
+              c1x.fillStyle = relW < 0.38 ? '#eae0ce' : (relW < 0.74 ? '#cec2af' : '#9e907e');
+            }
+            c1x.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+    }
+
+    drawSeg(px, py, rPinch, ex, ey, rEmb, false);
+    drawSeg(fx, fy, rFilt, px, py, rPinch, true);
+  }
+
+  function drawPixelArtForegroundHands(ctx, W, H, swayX, swayY, gustFactor) {
+    if (sprites.loadedCount < 8) return;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    // 手机端与电脑端均保持原本的大尺寸像素双手 (baseScale >= 0.95)，竖屏时手部整体上移，电脑端坐标完全不变
+    const isMobile = W < 768;
+    const isPortrait = H > W;
+    const baseScale = Math.max(0.95, Math.min(W / 920, H / 500) * 1.08);
+    const leftSpanOffset = isMobile ? 376 : 402;
+    const rightSpanOffset = isMobile ? -12 : 20;
+    const idleBottomOffset = isPortrait ? 314 : 238;
+    const coldTremorAmt = (player.coldCalmTimer > 0 ? 0.25 : 1.0) * (0.7 + gustFactor * 0.8);
+    // 像素步进抖动（每次移动以整数像素对齐，保持纯正像素风质感）
+    const trX = Math.round(Math.sin(elapsed * 42.0) * 1.3 * coldTremorAmt);
+    const trY = Math.round(Math.cos(elapsed * 49.0) * 1.3 * coldTremorAmt);
+
+    const bL = Math.max(0, Math.min(1.15, player.leftHandBring));
+    const tR = Math.max(0, Math.min(1.15, player.rightHandRaise));
+    const pCigRot = Math.max(0, Math.min(1.0, player.cigRotate));
+
+    // 根据当前动作进度选取 8 帧纯像素序列帧 (0..7)
+    const frameIdx = Math.min(7, Math.max(0, Math.round(pCigRot * 7)));
+    const snappedTilt = frameIdx / 7.0;
+
+    // 计算“食指轻弹烟灰”时的食指独立抬起/下扣位移 (indexTapDy) 与烟身震颤 (tapBounceY)
+    let indexTapDy1x = 0;
+    let tapBounceY1x = 0;
+    if (player.ashTapTimer > 0) {
+      if (player.ashTapTimer > 0.22) {
+        // 食指向上微微抬起蓄力
+        indexTapDy1x = -2;
+      } else if (player.ashTapTimer > 0.09) {
+        // 食指向下轻扣在烟身上，烟头随之向下微震
+        indexTapDy1x = 2;
+        tapBounceY1x = 2.0;
+      } else {
+        indexTapDy1x = 0;
+        tapBounceY1x = -0.8;
+      }
+    }
+
+    // 计算当前随吸烟正往前倾斜与越吸越短后的实时烟头坐标 (EMBER_LX, EMBER_LY)
+    const pinchX = lerp(93.0, 88.0, snappedTilt);
+    const pinchY = lerp(93.0, 92.0, snappedTilt);
+    const exFull2x = lerp(135.0, 96.0, snappedTilt);
+    const eyFull2x = lerp(33.0, 38.0, snappedTilt);
+    const shaftScale = 0.40 + 0.60 * (1.0 - Math.min(0.98, player.burnProgress));
+    const EMBER_LX = pinchX + (exFull2x - pinchX) * shaftScale;
+    const EMBER_LY = pinchY + (eyFull2x - pinchY) * shaftScale + tapBounceY1x * 2.0;
+
+    // 计算右手与烟嘴靠近嘴唇时的透视放大与屏幕坐标（含伸入大衣兜掏新烟时的下沉位移 pocketDip）
+    const rScale = baseScale * (1.0 + tR * 0.22 + snappedTilt * 0.10);
+    const rIdleX = W * 0.50 + rightSpanOffset * baseScale + swayX * 0.9;
+    const rIdleY = H - idleBottomOffset * baseScale + swayY * 0.9;
+
+    const rTargetX = bL > 0.3 ? (W * 0.50 - 38 * baseScale) : (W * 0.50 - 106 * baseScale);
+    const rTargetY = bL > 0.3 ? (H - 268 * baseScale) : (H - 386 * baseScale);
+    const arcRY = Math.sin(Math.min(1, tR) * Math.PI) * -28 * baseScale;
+    const pocketOffsetY = Math.round(player.pocketDip * 215 * baseScale);
+    const pocketOffsetX = Math.round(player.pocketDip * 35 * baseScale);
+
+    const rx = Math.round(lerp(rIdleX, rTargetX, tR) + pocketOffsetX + trX);
+    const ry = Math.round(lerp(rIdleY, rTargetY, tR) + arcRY + pocketOffsetY + trY);
+    const rRot = player.wristLagRight + player.pocketDip * 0.18;
+
+    const cosR = Math.cos(rRot), sinR = Math.sin(rRot);
+    const dEx = (EMBER_LX - 135) * rScale, dEy = (EMBER_LY - 180) * rScale;
+    lastEmberPos = {
+      x: rx + 135 * rScale + (dEx * cosR - dEy * sinR),
+      y: ry + 180 * rScale + (dEx * sinR + dEy * cosR)
+    };
+
+    // ── A. 先绘制左手 + 黄铜防风打火机（支持独立花式把玩动作 + 阵风猛烈点烟时自动向内拢手护火）──
+    const fRaise = player.fidgetRaise;
+    const lScale = baseScale * (1.0 + bL * 0.08 + fRaise * 0.05);
+    const WICK_LX = 300;
+    const WICK_LY = 62;
+
+    const lIdleX = W * 0.50 - leftSpanOffset * baseScale + swayX * 0.85 + (fRaise * 22 + player.fidgetOffsetX) * baseScale;
+    const lIdleY = H - idleBottomOffset * baseScale + swayY * 0.85 + (-fRaise * 28 + player.fidgetOffsetY) * baseScale;
+
+    // 阵风大时，左手向烟头靠得更拢（cupShiftX/Y）并微微内倾（拢手护火）
+    const cupShiftX = bL > 0.4 ? (gustFactor * 14 * lScale) : 0;
+    const cupShiftY = bL > 0.4 ? (-gustFactor * 6 * lScale) : 0;
+    const lTargetX = lastEmberPos.x - WICK_LX * lScale + 8 * lScale + cupShiftX;
+    const lTargetY = lastEmberPos.y - WICK_LY * lScale + 36 * lScale + cupShiftY;
+    const arcLY = Math.sin(Math.min(1, bL) * Math.PI) * -18 * baseScale;
+    const recoilY = Math.round(Math.max(0, player.strikeRecoil) * 10 * baseScale);
+
+    const lx = Math.round(lerp(lIdleX, lTargetX, bL) + trX);
+    const ly = Math.round(lerp(lIdleY, lTargetY, bL) + arcLY + recoilY + trY);
+    const lRot = lerp(0, 0.05 + gustFactor * 0.07, bL) + player.wristLagLeft + player.fidgetRot - Math.max(0, player.strikeRecoil) * 0.05;
+
+    const leftImg = player.lighterLidState === 3
+      ? sprites.leftStrike
+      : (player.lighterLidState === 2
+        ? sprites.leftOpen
+        : (player.lighterLidState === 1 ? sprites.leftHalf : sprites.leftClosed));
+
+    ctx.save();
+    ctx.translate(lx + WICK_LX * lScale, ly + 180 * lScale);
+    ctx.rotate(lRot);
+    ctx.translate(-WICK_LX * lScale, -180 * lScale);
+    ctx.drawImage(leftImg, 0, 0, Math.round(396 * lScale), Math.round(334 * lScale));
+    ctx.restore();
+
+    const cosL = Math.cos(lRot), sinL = Math.sin(lRot);
+    const dWx = 0, dWy = (WICK_LY - 20 - 180) * lScale;
+    lastWickPos = {
+      x: lx + WICK_LX * lScale + (dWx * cosL - dWy * sinL),
+      y: ly + 180 * lScale + (dWx * sinL + dWy * cosL)
+    };
+
+    // ── B. 绘制右手（中指背层 + 烟头前倾/烟嘴靠前/越吸越短/积聚烟灰动态像素香烟 + 可弹烟灰食指与内收大拇指前层）──
+    ctx.save();
+    ctx.translate(rx + 135 * rScale, ry + 180 * rScale);
+    ctx.rotate(rRot);
+    ctx.translate(-135 * rScale, -180 * rScale);
+
+    if (player.isLit && player.hasCigaretteInHand) {
+      const smokeBaseX = (EMBER_LX - 27) * rScale;
+      const smokeBaseY = (EMBER_LY - 191) * rScale;
+      const sw = 52 * rScale;
+      const sliceH = 4;
+      const smokeAlpha = (player.state === STATE.INHALING && player.stateTimer >= 0.44) ? 0.28 : 0.72;
+      ctx.globalAlpha = smokeAlpha;
+
+      for (let sy = 0; sy < 181; sy += sliceH) {
+        const heightNorm = 1.0 - (sy / 181);
+        const waveShift = Math.round(
+          (Math.sin(elapsed * 4.2 - heightNorm * 5.5) * 10 * heightNorm - gustFactor * 16 * heightNorm * heightNorm) / 2
+        ) * 2 * rScale;
+
+        ctx.drawImage(
+          sprites.pixelSmoke,
+          0, sy, 52, sliceH,
+          Math.round(smokeBaseX + waveShift),
+          Math.round(smokeBaseY + sy * rScale),
+          Math.round(sw),
+          Math.ceil(sliceH * rScale)
+        );
+      }
+      ctx.globalAlpha = 1.0;
+    }
+
+    // 在 180x167 原生 1x 像素网格上合成：
+    // 1. 掌心与中指背层（中指在下方托住）
+    // 2. 正往前倾斜、越吸越短且前端积聚烟灰的像素香烟（弹飞烟蒂期间手中无烟）
+    // 3. 食指与内收大拇指前层（弹烟灰时食指独立抬起并向下轻扣烟身！）
+    rightCompCtx.clearRect(0, 0, 180, 167);
+    rightCompCtx.drawImage(sprites.rightBackSheet, frameIdx * 360, 0, 360, 334, 0, 0, 180, 167);
+    if (player.hasCigaretteInHand) {
+      drawDynamicCigarette1x(rightCompCtx, snappedTilt, player.burnProgress, player.ashLength, tapBounceY1x, player.isLit);
+    }
+    if (indexTapDy1x !== 0) {
+      // 上半部食指 (y=0..116) 独立执行轻弹位移，下半部大拇指 (y=116..334) 保持稳定
+      rightCompCtx.drawImage(sprites.rightFrontSheet, frameIdx * 360, 0, 360, 116, 0, indexTapDy1x, 180, 58);
+      rightCompCtx.drawImage(sprites.rightFrontSheet, frameIdx * 360, 116, 360, 218, 0, 58, 180, 109);
+    } else {
+      rightCompCtx.drawImage(sprites.rightFrontSheet, frameIdx * 360, 0, 360, 334, 0, 0, 180, 167);
+    }
+
+    ctx.drawImage(rightCompCanvas, 0, 0, Math.round(360 * rScale), Math.round(334 * rScale));
+
+    const localEmberX = EMBER_LX * rScale;
+    const localEmberY = EMBER_LY * rScale;
+    if (player.isLit && player.hasCigaretteInHand) {
+      const heat = player.emberHeat;
+      const pxStep = Math.max(2, Math.round(2 * rScale));
+
+      if (heat > 0.35) {
+        ctx.fillStyle = '#ff4800';
+        ctx.fillRect(
+          Math.round(localEmberX - 3 * pxStep),
+          Math.round(localEmberY - 2 * pxStep),
+          6 * pxStep,
+          4 * pxStep
+        );
+        ctx.fillStyle = '#ffaa22';
+        ctx.fillRect(
+          Math.round(localEmberX - 2 * pxStep),
+          Math.round(localEmberY - 1 * pxStep),
+          4 * pxStep,
+          3 * pxStep
+        );
+        if (heat > 0.72) {
+          ctx.fillStyle = '#fff8cc';
+          ctx.fillRect(
+            Math.round(localEmberX - 1 * pxStep),
+            Math.round(localEmberY - 1 * pxStep),
+            2 * pxStep,
+            2 * pxStep
+          );
+        }
+      }
+
+      const eGlowR = (42 + heat * 96) * rScale;
+      const eGlow = ctx.createRadialGradient(localEmberX, localEmberY, 2, localEmberX, localEmberY, eGlowR);
+      eGlow.addColorStop(0, `rgba(255, 220, 140, ${0.40 + heat * 0.45})`);
+      eGlow.addColorStop(0.35, `rgba(255, 92, 18, ${0.26 + heat * 0.38})`);
+      eGlow.addColorStop(1, 'rgba(200, 20, 0, 0)');
+      ctx.fillStyle = eGlow;
+      ctx.beginPath();
+      ctx.arc(localEmberX, localEmberY, eGlowR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // ── C. 在最前层绘制打火机的动态切片像素火苗 (pixel_flame.png)，阵风猛烈时火苗大幅斜飞且在两手掌间投射拢火暖光！──
+    if (player.lighterFlame > 0.05) {
+      ctx.save();
+      ctx.translate(lx + WICK_LX * lScale, ly + 180 * lScale);
+      ctx.rotate(lRot);
+      ctx.translate(-WICK_LX * lScale, -180 * lScale);
+
+      const fScale = player.lighterFlame;
+      const flameBaseX = 284 * lScale;
+      const fw = 32 * lScale;
+      const fSliceH = 2;
+      const flickerStretch = 0.92 + Math.sin(elapsed * 28.0) * 0.14 + (fScale - 1.0) * 0.35;
+
+      for (let fy = 0; fy < 56; fy += fSliceH) {
+        const tipNorm = 1.0 - (fy / 56);
+        // 特大阵风时火苗向右侧烟头方向产生更剧烈的风吹斜飘与抖动
+        const gustLean = (bL > 0.4 ? (5.5 + gustFactor * 6.5) : (-6.0 * gustFactor)) * tipNorm * tipNorm;
+        const windShift = Math.round(
+          (gustLean + Math.sin(elapsed * 36.0 - tipNorm * 4.5) * (3.5 + gustFactor * 3.0) * tipNorm) / 2
+        ) * 2 * lScale;
+
+        const drawY = (62 - (62 - (6 + fy)) * flickerStretch) * lScale;
+        ctx.drawImage(
+          sprites.pixelFlame,
+          0, fy, 32, fSliceH,
+          Math.round(flameBaseX + windShift),
+          Math.round(drawY),
+          Math.round(fw),
+          Math.ceil(fSliceH * lScale * flickerStretch + 0.5)
+        );
+      }
+
+      const wickX = WICK_LX * lScale;
+      const wickY = (WICK_LY - 24) * lScale;
+      const fGlowR = (155 + gustFactor * 35) * lScale * fScale;
+      const fGlow = ctx.createRadialGradient(wickX, wickY, 2, wickX, wickY, fGlowR);
+      fGlow.addColorStop(0, 'rgba(255, 232, 155, 0.52)');
+      fGlow.addColorStop(0.38, 'rgba(255, 130, 28, 0.28)');
+      fGlow.addColorStop(0.72, 'rgba(255, 72, 10, 0.10)');
+      fGlow.addColorStop(1, 'rgba(255, 50, 0, 0)');
+      ctx.fillStyle = fGlow;
+      ctx.beginPath();
+      ctx.arc(wickX, wickY, fGlowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // ── 3D 景深暴风雪渲染 / 克苏鲁模式：缓慢漂浮的幽绿荧光孢子与违背重力向上逆流的黑雨/灰烬 ──
+  function drawDrivingBlizzard(ctx, W, H, dt, gustFactor, lightX, lightY, lightInt) {
+    const cx = W * 0.5 + player.lookX * 120;
+    const cy = H * 0.44 - player.lookY * 90;
+    const activeSnowCount = W < 768 ? 200 : SNOW_COUNT;
+    const isCthulhu = Boolean(VISTAS[currentVistaIdx] && VISTAS[currentVistaIdx].isCthulhu);
+
+    for (let i = 0; i < activeSnowCount; i++) {
+      const f = snowflakes[i];
+      if (isCthulhu) {
+        const isSpore = (i % 2 === 0);
+        if (isSpore) {
+          // 缓慢漂浮的幽绿荧光孢子 (#39ff9a)
+          f.z -= dt * 0.14;
+          f.x += Math.sin(elapsed * 1.3 + i * 0.7) * 0.14 * dt;
+          f.y += Math.cos(elapsed * 1.1 + i * 1.1) * 0.10 * dt - dt * 0.05;
+        } else {
+          // 违背重力缓缓向上逆流的黑雨 / 深渊灰烬
+          f.z -= dt * 0.22;
+          f.x += Math.sin(elapsed * 0.8 + i) * 0.04 * dt;
+          f.y -= f.vy * dt * 0.48;
+        }
+
+        if (f.z <= 0.04 || f.x < -1.4 || f.x > 1.4 || f.y < -1.2 || f.y > 1.2) {
+          f.z = 0.92 + Math.random() * 0.18;
+          f.x = (Math.random() - 0.5) * 2.3;
+          f.y = isSpore ? ((Math.random() - 0.5) * 1.6) : (0.55 + Math.random() * 0.65);
+        }
+
+        const invZ = 1.0 / f.z;
+        const sx = cx + f.x * W * 0.45 * invZ;
+        const sy = cy + f.y * H * 0.45 * invZ;
+        if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
+
+        const r = Math.min(7.5, f.sz * invZ * 0.38);
+        const alpha = Math.min(0.88, (1.05 - f.z) * 0.88);
+
+        let warmMix = 0;
+        if (lightInt > 0.05) {
+          const d = Math.hypot(sx - lightX, sy - lightY);
+          warmMix = Math.max(0, 1 - d / 290) * Math.min(1, lightInt);
+        }
+
+        if (isSpore) {
+          const pulse = 0.65 + 0.35 * Math.sin(elapsed * 3.2 + i * 1.3);
+          const spAlpha = alpha * pulse;
+          const haloSz = Math.max(4, Math.round(r * 2.4));
+          const coreSz = Math.max(2, Math.round(r * 0.95));
+          ctx.fillStyle = warmMix > 0.15
+            ? `rgba(255, 165, 72, ${(spAlpha * 0.28).toFixed(3)})`
+            : `rgba(57, 255, 154, ${(spAlpha * 0.24).toFixed(3)})`;
+          ctx.fillRect(Math.round(sx - haloSz * 0.5), Math.round(sy - haloSz * 0.5), haloSz, haloSz);
+
+          ctx.fillStyle = warmMix > 0.15
+            ? `rgba(255, 215, 140, ${(spAlpha * 0.92).toFixed(3)})`
+            : `rgba(145, 255, 202, ${(spAlpha * 0.90).toFixed(3)})`;
+          ctx.fillRect(Math.round(sx - coreSz * 0.5), Math.round(sy - coreSz * 0.5), coreSz, coreSz);
+        } else {
+          const lenY = -Math.max(7, Math.min(24, 11 * invZ * 0.35));
+          ctx.strokeStyle = warmMix > 0.15
+            ? `rgba(145, 78, 48, ${(alpha * 0.78).toFixed(3)})`
+            : `rgba(8, 18, 20, ${(alpha * 0.86).toFixed(3)})`;
+          ctx.lineWidth = Math.max(1.2, r * 0.52);
+          ctx.lineCap = 'butt';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx, sy + lenY);
+          ctx.stroke();
+
+          ctx.fillStyle = (i % 4 === 1)
+            ? `rgba(57, 255, 154, ${(alpha * 0.42).toFixed(3)})`
+            : `rgba(138, 58, 152, ${(alpha * 0.45).toFixed(3)})`;
+          ctx.fillRect(Math.round(sx - 1), Math.round(sy + lenY - 2), 2, 2);
+        }
+        continue;
+      }
+
+      f.z -= dt * (0.38 + gustFactor * 0.35);
+      f.x += (f.vx * gustFactor) * dt * 0.45;
+      f.y += f.vy * dt * 0.35;
+
+      if (f.z <= 0.03 || f.x < -1.4 || f.y > 1.2) {
+        f.z = 0.95 + Math.random() * 0.15;
+        f.x = (Math.random() - 0.25) * 2.2;
+        f.y = (Math.random() - 0.65) * 1.6;
+      }
+
+      const invZ = 1.0 / f.z;
+      const sx = cx + f.x * W * 0.45 * invZ;
+      const sy = cy + f.y * H * 0.45 * invZ;
+      if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
+
+      const r = Math.min(8.5, f.sz * invZ * 0.42);
+      const alpha = Math.min(0.85, (1.05 - f.z) * 0.9);
+
+      let warmMix = 0;
+      if (lightInt > 0.05) {
+        const d = Math.hypot(sx - lightX, sy - lightY);
+        warmMix = Math.max(0, 1 - d / 310) * Math.min(1, lightInt);
+      }
+
+      const streakX = -15 * gustFactor * (invZ * 0.28);
+      const streakY = 6 * (invZ * 0.28);
+
+      ctx.strokeStyle = warmMix > 0.12
+        ? `rgba(255, ${Math.round(195 - warmMix * 45)}, ${Math.round(145 - warmMix * 60)}, ${alpha})`
+        : `rgba(218, 236, 255, ${alpha * 0.78})`;
+      ctx.lineWidth = r;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + streakX, sy + streakY);
+      ctx.stroke();
+    }
+  }
+
+  function drawSnowTrailNoteBeacon(ctx, W, H) {
+    if (!snowNotes || snowNotes.length === 0) return;
+    // 每 18 米在前方雪道上出现一枚微光闪烁的旅人烟蒂/余烬信标，随玩家靠近从地平线向脚下移动
+    const meters = Math.max(0, (player.walkDist || 0) * 0.85);
+    const segProgress = Math.max(0, Math.min(1, ((meters % 18.0) + 18.0) % 18.0 / 18.0));
+    const side = (Math.floor(meters / 18.0) % 2 === 0) ? -1 : 1;
+
+    const horizonX = W * 0.50 - (player.lookX || 0) * 110;
+    const horizonY = H * 0.55 + (player.lookY || 0) * 85;
+    const depthScale = 0.25 + segProgress * 0.85;
+    const bx = Math.round(horizonX + side * (36 + segProgress * 125));
+    const by = Math.round(horizonY + 34 + Math.pow(segProgress, 1.35) * (H * 0.34));
+
+    if (!Number.isFinite(bx) || !Number.isFinite(by) || by > H * 0.86 || by < H * 0.54) return;
+
+    const pulse = 0.65 + 0.35 * Math.sin(elapsed * 7.5);
+    ctx.save();
+    // 雪面暖橘色余烬光晕（纯像素阶梯光斑，无需径向渐变且零性能开销）
+    const px = Math.max(2, Math.round(3 * depthScale));
+    ctx.fillStyle = `rgba(255, 110, 28, ${(0.24 * pulse).toFixed(2)})`;
+    ctx.fillRect(bx - px * 3, by - px * 2, px * 8, px * 5);
+
+    // 像素烟蒂余烬点
+    ctx.fillStyle = 'rgba(12, 22, 34, 0.55)';
+    ctx.fillRect(bx - px * 2, by + px, px * 5, px);
+    ctx.fillStyle = '#d88238';
+    ctx.fillRect(bx - px * 2, by, px * 3, px);
+    ctx.fillStyle = '#ff5500';
+    ctx.fillRect(bx + px, by, px, px);
+    ctx.fillStyle = '#ffd27a';
+    ctx.fillRect(bx + px, by - Math.round(px * 0.5), Math.max(2, px - 1), Math.max(2, px - 1));
+    ctx.restore();
+  }
+
+  function drawFlickedButt(ctx, b) {
+    // 1. 在雪地接触点 (groundX, groundY) 绘制真实地面投影/雪窝融痕阴影
+    if (b.heightPx < 135) {
+      const groundProx = Math.max(0, 1.0 - b.heightPx / 135);
+      const shadowScale = b.scale * (0.55 + 0.45 * groundProx);
+      ctx.save();
+      ctx.translate(Math.round(b.groundX), Math.round(b.groundY));
+      ctx.fillStyle = `rgba(10, 20, 32, ${(0.22 + 0.44 * groundProx).toFixed(2)})`;
+      ctx.fillRect(Math.round(-18 * shadowScale), Math.round(2 * shadowScale), Math.round(38 * shadowScale), Math.round(7 * shadowScale));
+      ctx.restore();
+    }
+
+    // 2. 绘制空中下坠或已平躺在雪地上的像素烟蒂本体
+    ctx.save();
+    ctx.translate(Math.round(b.x), Math.round(b.y));
+    ctx.rotate(b.rot);
+    ctx.scale(b.scale, b.scale);
+
+    // 像素深棕外框
+    ctx.fillStyle = '#3a231b';
+    ctx.fillRect(-16, -6, 34, 12);
+    // 橙色烟嘴段
+    ctx.fillStyle = '#eb913a';
+    ctx.fillRect(-14, -4, 18, 4);
+    ctx.fillStyle = '#cc7026';
+    ctx.fillRect(-14, 0, 18, 4);
+    // 剩余短白纸段
+    ctx.fillStyle = '#eae0ce';
+    ctx.fillRect(4, -4, 8, 8);
+    // 燃烧火星或落雪后逐渐熄灭的暗红/黑灰烟头
+    if (!b.sizzled || b.groundTimer < 0.85) {
+      ctx.fillStyle = '#ff4d00';
+      ctx.fillRect(12, -4, 4, 8);
+      ctx.fillStyle = '#ffbb33';
+      ctx.fillRect(13, -2, 2, 4);
+    } else {
+      ctx.fillStyle = '#4e4642';
+      ctx.fillRect(12, -4, 4, 8);
+    }
+    ctx.restore();
+  }
+
+  // ── 像素风格火星与飞散烟灰 ──
+  function drawPixelSparksAndAsh(ctx) {
+    for (let i = 0; i < sparks.length; i++) {
+      const sp = sparks[i];
+      const sz = Math.max(2, Math.round(sp.size * sp.life));
+      ctx.fillStyle = sp.isEmber
+        ? `rgba(255, ${Math.round(90 + sp.life * 120)}, 20, ${Math.min(1, sp.life * 1.4)})`
+        : `rgba(255, ${Math.round(180 + sp.life * 75)}, ${Math.round(90 + sp.life * 140)}, ${Math.min(1, sp.life * 1.5)})`;
+      ctx.fillRect(Math.round(sp.x), Math.round(sp.y), sz, sz);
+    }
+
+    for (let i = 0; i < ashFlakes.length; i++) {
+      const af = ashFlakes[i];
+      const sz = Math.max(2, Math.round(af.size));
+      ctx.fillStyle = af.glow
+        ? `rgba(255, 110, 30, ${af.life})`
+        : `rgba(180, 188, 198, ${af.life * 0.85})`;
+      ctx.fillRect(Math.round(af.x), Math.round(af.y), sz, sz);
+    }
+  }
+
+  // ── 绘制大尺寸像素方块吐烟与烟头像素青烟微粒（去掉卷曲吐烟带，保留放大一倍的纯正像素方格簇）──
+  function drawVolumetricSmoke(ctx, lightX, lightY, lightInt) {
+    const grid = 8;
+    for (let i = 0; i < smokeParticles.length; i++) {
+      const sm = smokeParticles[i];
+      const lifeCurve = Math.sin(Math.pow(sm.life, 0.78) * Math.PI);
+      const a = sm.alpha * lifeCurve;
+      if (a <= 0.004) continue;
+
+      let warm = 0;
+      if (lightInt > 0.05) {
+        const d = Math.hypot(sm.x - lightX, sm.y - lightY);
+        warm = Math.max(0, 1 - d / 240) * Math.min(1, lightInt);
+      }
+
+      const rCol = Math.round(206 + warm * 38);
+      const gCol = Math.round(218 - warm * 14);
+      const bCol = Math.round(232 - warm * 42);
+
+      if (sm.type === 'sidestream') {
+        const sGrid = 4;
+        const sz = Math.max(4, Math.round(sm.r / sGrid) * sGrid);
+        const gx = Math.round(sm.x / sGrid) * sGrid;
+        const gy = Math.round(sm.y / sGrid) * sGrid;
+        ctx.fillStyle = `rgba(${rCol - 8}, ${gCol}, ${bCol + 8}, ${(a * 0.50).toFixed(3)})`;
+        ctx.fillRect(gx - sz * 0.5, gy - sz * 0.5, sz, sz);
+      } else {
+        // 放大一倍的吐烟像素方格簇 (20px ~ 50px 阶梯大方块，清晰像素棱角、浅淡通透不遮挡视线)
+        const pGrid = 10;
+        const sz = Math.max(20, Math.min(50, Math.round(sm.r / pGrid) * pGrid));
+        const subSz = Math.max(10, sz - pGrid);
+        const gx = Math.round(sm.x / pGrid) * pGrid;
+        const gy = Math.round(sm.y / pGrid) * pGrid;
+
+        ctx.fillStyle = `rgba(${rCol + 8}, ${gCol + 8}, ${bCol + 8}, ${(a * 0.65).toFixed(3)})`;
+        ctx.fillRect(gx - sz * 0.5, gy - sz * 0.5, sz, sz);
+
+        const dirX = (sm.rot & 1) ? pGrid : -pGrid;
+        const dirY = (sm.rot & 2) ? pGrid : -pGrid;
+        ctx.fillStyle = `rgba(${rCol + 14}, ${gCol + 12}, ${bCol + 12}, ${(a * 0.42).toFixed(3)})`;
+        ctx.fillRect(gx - sz * 0.5 + dirX * 2, gy - sz * 0.5 - dirY, subSz, subSz);
+        ctx.fillRect(gx - sz * 0.5 - dirX, gy - sz * 0.5 + dirY * 2, subSz, subSz);
+      }
+    }
+  }
+
+  function drawSensoryFrostAndVignette(ctx, W, H) {
+    const isCthulhu = Boolean(VISTAS[currentVistaIdx] && VISTAS[currentVistaIdx].isCthulhu);
+
+    if (isCthulhu) {
+      // ── 克苏鲁精神污染 (SAN) 视觉反馈：边缘暗角呼吸 + 微弱色差 (Chromatic Aberration)；打火机与抽烟火光可驱散暗角稳固理智 ──
+      const isSmokingNow = (player.state === STATE.IGNITING || player.state === STATE.INHALING || player.state === STATE.EXHALING);
+      const fireCalm = Math.min(1.0, player.lighterFlame * 0.92 + (isSmokingNow ? 0.88 : player.emberHeat * 0.45));
+      const sanityDeficit = Math.max(0.14, 1.0 - (player.sanity || 0.85));
+      const breath = 0.70 + 0.30 * Math.sin(elapsed * 2.15);
+      // 当点燃打火机或长按抽烟时，火光与烟雾大幅驱散屏幕边缘的精神污染暗角与色差
+      const corruption = Math.max(0.02, sanityDeficit * 1.45 * breath * (1.0 - fireCalm * 0.88));
+
+      const innerRadius = Math.min(W, H) * (0.46 - corruption * 0.22 + fireCalm * 0.14);
+      const outerRadius = Math.max(W, H) * 0.74;
+      const cGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.max(10, innerRadius), W * 0.5, H * 0.5, outerRadius);
+      cGrad.addColorStop(0, 'rgba(5, 13, 14, 0)');
+      cGrad.addColorStop(0.62, `rgba(75, 29, 82, ${(corruption * 0.34).toFixed(3)})`);
+      cGrad.addColorStop(0.85, `rgba(15, 36, 34, ${(corruption * 0.62).toFixed(3)})`);
+      cGrad.addColorStop(1, `rgba(5, 13, 14, ${Math.min(0.88, corruption * 0.92).toFixed(3)})`);
+      ctx.fillStyle = cGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // 屏幕四周极轻微的色差重影边带 (Chromatic Aberration Fringes) —— 点火或抽烟时消散
+      if (corruption > 0.05) {
+        const caAlpha = Math.min(0.26, corruption * 0.38);
+        const shift = Math.round(3 + corruption * 10);
+        const band = Math.round(14 + corruption * 24);
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        // 左/上边缘幽绿 (#39ff9a) 色差偏移带
+        ctx.fillStyle = `rgba(57, 255, 154, ${(caAlpha * 0.42).toFixed(3)})`;
+        ctx.fillRect(shift, 0, band, H);
+        ctx.fillRect(0, shift, W, Math.round(band * 0.65));
+        // 右/下边缘暗紫绯红 (#b81d62) 色差偏移带
+        ctx.fillStyle = `rgba(195, 28, 98, ${(caAlpha * 0.45).toFixed(3)})`;
+        ctx.fillRect(W - band - shift, 0, band, H);
+        ctx.fillRect(0, H - Math.round(band * 0.65) - shift, W, Math.round(band * 0.65));
+        ctx.restore();
+      }
+
+      // 当点燃 Zippo 或深吸香烟时，画面下方浮现一圈驱散恐惧的暖橘色“理智锚点”光晕
+      if (fireCalm > 0.18) {
+        const warmPulse = (fireCalm - 0.18) * 0.28;
+        const wGrad = ctx.createRadialGradient(W * 0.5, H * 0.68, Math.min(W, H) * 0.18, W * 0.5, H * 0.60, Math.max(W, H) * 0.68);
+        wGrad.addColorStop(0, `rgba(255, 132, 42, ${(warmPulse * 0.65).toFixed(3)})`);
+        wGrad.addColorStop(0.55, `rgba(255, 92, 22, ${(warmPulse * 0.32).toFixed(3)})`);
+        wGrad.addColorStop(1, 'rgba(255, 82, 16, 0)');
+        ctx.fillStyle = wGrad;
+        ctx.fillRect(0, 0, W, H);
+      }
+      return;
+    }
+
+    const frost = player.frostLevel;
+    if (frost > 0.02) {
+      const fGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * (0.48 - frost * 0.25), W * 0.5, H * 0.5, Math.max(W, H) * 0.74);
+      fGrad.addColorStop(0, 'rgba(180, 220, 255, 0)');
+      fGrad.addColorStop(0.68, `rgba(155, 205, 245, ${frost * 0.16})`);
+      fGrad.addColorStop(1, `rgba(210, 238, 255, ${frost * 0.42})`);
+      ctx.fillStyle = fGrad;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    if (W >= 768) {
+      for (let i = 0; i < lensDrops.length; i++) {
+        const d = lensDrops[i];
+        const dx = d.x * W;
+        const dy = d.y * H;
+        const dropAlpha = d.alpha * frost;
+        if (dropAlpha <= 0.01) continue;
+        const dg = ctx.createRadialGradient(dx, dy, 1, dx, dy, d.r);
+        dg.addColorStop(0, `rgba(235, 248, 255, ${dropAlpha})`);
+        dg.addColorStop(0.7, `rgba(165, 210, 245, ${dropAlpha * 0.4})`);
+        dg.addColorStop(1, 'rgba(165, 210, 245, 0)');
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.arc(dx, dy, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    if (player.emberHeat > 0.45) {
+      const pulse = (player.emberHeat - 0.45) * 0.35;
+      const wGrad = ctx.createRadialGradient(W * 0.5, H * 0.65, Math.min(W, H) * 0.25, W * 0.5, H * 0.5, Math.max(W, H) * 0.75);
+      wGrad.addColorStop(0, 'rgba(255, 110, 30, 0)');
+      wGrad.addColorStop(1, `rgba(255, 82, 16, ${pulse})`);
+      ctx.fillStyle = wGrad;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  function loop(now) {
+    const rawDt = (now - lastTime) / 1000;
+    const dt = Number.isFinite(rawDt) ? Math.max(0.001, Math.min(0.10, rawDt)) : 0.016;
+    lastTime = now;
+
+    updateSimulation(dt);
+    renderFrame(dt);
+
+    requestAnimationFrame(loop);
+  }
+
+  updatePromptUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
