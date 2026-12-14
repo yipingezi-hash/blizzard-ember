@@ -2484,7 +2484,6 @@
       : '每一枚弹入暴风雪的烟蒂，都藏着一位深夜独行者留给风雪的话';
     if (treeHoleModalOpen) renderTreeHoleList();
   }
-  applyVistaUITheme();
 
   function cycleVista() {
     currentVistaIdx = (currentVistaIdx + 1) % VISTAS.length;
@@ -4540,6 +4539,7 @@
     requestAnimationFrame(loop);
   }
 
+  applyVistaUITheme();
   updatePromptUI();
   requestAnimationFrame(loop);
 })();
